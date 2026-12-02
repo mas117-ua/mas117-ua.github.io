@@ -108,7 +108,7 @@ function localMatch(q: string): Match | null {
     if (score > 0 && (!best || score > best.score)) best = { reply: reply(), score, coverage: Math.min(1, score / letters) };
   };
   for (const p of D.projects) {
-    const kws = [norm(p.title), ...p.keywords];
+    const kws = [...new Set([norm(p.title), ...p.keywords])]; // sin duplicados: el título suele estar también en las palabras clave
     const s = kws.filter((k) => has(n, k)).reduce((a, k) => a + k.replace(/\s/g, '').length, 0);
     consider(s, () => ({ md: `**${p.title}** · ${p.cat}\n\n${p.summary}`, card: projectCard(p) }));
   }
@@ -147,7 +147,9 @@ async function askLLM(q: string): Promise<LLMResult> {
 async function answer(q: string, fromButton: boolean): Promise<Reply> {
   const m = localMatch(q);
   // Botones y preguntas claramente de un tema conocido → local.
-  if (m && (fromButton || !D.endpoint || m.coverage >= 0.45)) return m.reply;
+  // Solo se responde en local si la pregunta es casi entera un tema conocido (p. ej. «¿Qué proyectos has hecho?»).
+  // Las preguntas escritas más elaboradas van al LLM, que ya responde en ~1 s.
+  if (m && (fromButton || !D.endpoint || m.coverage >= 0.6)) return m.reply;
   if (D.endpoint) {
     try {
       const r = await askLLM(q);
