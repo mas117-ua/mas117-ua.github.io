@@ -1,0 +1,87 @@
+---
+import type { Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const es = Astro.props.lang === 'es';
+const t = es
+  ? { loading: 'Cargando la ROM…', playing: 'Jugando · la consola tiene el foco del teclado', paused: 'En pausa (fuera de la pantalla)', error: 'No se pudo cargar la ROM. Prueba a recargar la página.', soundOn: '🔊 Sonido', soundOff: '🔇 Sonido' }
+  : { loading: 'Loading the ROM…', playing: 'Playing · the console has keyboard focus', paused: 'Paused (off screen)', error: 'The ROM could not be loaded. Try reloading the page.', soundOn: '🔊 Sound', soundOff: '🔇 Sound' };
+const L = es
+  ? { power: '⏻ Encender', keys: 'Teclado: X (botón B) para empezar · flechas para moverte · Z (botón A) para disparar', touch: 'En el móvil, usa los botones de la consola.', credit: 'ROM original del equipo SergiGames (Universidad de Alicante, 2024/25), licencia MIT · Emulador: gameboy-emulator (ISC)', license: 'licencia' }
+  : { power: '⏻ Power on', keys: 'Keyboard: X (B button) to start · arrows to move · Z (A button) to shoot', touch: 'On mobile, use the console buttons.', credit: 'Original ROM by the SergiGames team (University of Alicante, 2024/25), MIT licence · Emulator: gameboy-emulator (ISC)', license: 'licence' };
+---
+<div class="gbdemo" data-gameboy data-rom="/demos/gameboy/game.gb" data-t={JSON.stringify(t)}>
+  <div class="gb" tabindex="0" aria-label={es ? 'Consola Game Boy: usa las flechas y Z para jugar' : 'Game Boy console: use the arrows and Z to play'}>
+    <div class="bezel">
+      <div class="led" aria-hidden="true"></div>
+      <div class="screen-wrap">
+        <canvas width="160" height="144"></canvas>
+        <button class="power pill yellow" data-power>{L.power}</button>
+      </div>
+      <div class="brand" aria-hidden="true">SergiGames · RA24</div>
+    </div>
+    <div class="pad">
+      <div class="dpad" aria-label="D-pad">
+        <button data-btn="Up" class="up" aria-label="Arriba / Up"></button>
+        <button data-btn="Left" class="left" aria-label="Izquierda / Left"></button>
+        <span class="mid" aria-hidden="true"></span>
+        <button data-btn="Right" class="right" aria-label="Derecha / Right"></button>
+        <button data-btn="Down" class="down" aria-label="Abajo / Down"></button>
+      </div>
+      <div class="ab">
+        <button data-btn="B" class="b" aria-label="B">B</button>
+        <button data-btn="A" class="a" aria-label="A">A</button>
+      </div>
+    </div>
+    <div class="ss">
+      <button data-btn="Select" aria-label="Select"><i></i>SELECT</button>
+      <button data-btn="Start" aria-label="Start"><i></i>START</button>
+    </div>
+  </div>
+
+  <div class="side">
+    <p class="status" data-status aria-live="polite"></p>
+    <button class="pill" data-sound aria-pressed="false" hidden>{t.soundOff}</button>
+    <p class="help">{L.keys}<br />{L.touch}</p>
+    <p class="credit">{L.credit} · <a href="/demos/gameboy/LICENSE.txt" target="_blank" rel="noopener">{L.license}</a></p>
+  </div>
+</div>
+
+<script>
+  import { initGameBoy } from '../../demos/gameboy/ui';
+  document.querySelectorAll<HTMLElement>('[data-gameboy]').forEach(initGameBoy);
+</script>
+
+<style>
+  .gbdemo { display: grid; grid-template-columns: minmax(0, 360px) 1fr; gap: 28px; align-items: center; justify-content: center }
+  @media (max-width: 760px) { .gbdemo { grid-template-columns: 1fr; justify-items: center } }
+  .gb { width: min(360px, 100%); background: #c9c6bd; border-radius: 14px 14px 56px 14px; padding: 22px 20px 26px; box-shadow: inset -4px -6px 0 rgba(0,0,0,.12), 6px 6px 0 var(--line); border: 1.6px solid var(--line); outline: none; user-select: none; -webkit-user-select: none; touch-action: manipulation }
+  .gb:focus-visible { outline: 3px solid var(--c-exp); outline-offset: 4px }
+  .bezel { background: #5f6172; border-radius: 10px 10px 34px 10px; padding: 18px 26px 12px; position: relative }
+  .led { position: absolute; left: 10px; top: 46%; width: 8px; height: 8px; border-radius: 50%; background: #3a1616 }
+  .gb:global(.running) .led { background: #ff3b3b; box-shadow: 0 0 8px #ff3b3b }
+  .screen-wrap { position: relative; aspect-ratio: 160 / 144; background: #9bbc0f; border-radius: 3px; overflow: hidden; display: grid; place-items: center }
+  canvas { width: 100%; height: 100%; image-rendering: pixelated; display: block }
+  .power { position: absolute }
+  .gb:global(.running) .power { display: none }
+  .brand { color: #cfd0db; font: italic 700 12px var(--sans); letter-spacing: .04em; margin-top: 8px }
+  .pad { display: flex; justify-content: space-between; align-items: center; margin-top: 26px; padding: 0 4px }
+  .dpad { display: grid; grid-template-columns: repeat(3, 38px); grid-template-rows: repeat(3, 38px) }
+  .dpad button, .dpad .mid { background: #22232a }
+  .dpad .up { grid-column: 2; grid-row: 1; border-radius: 6px 6px 0 0 }
+  .dpad .left { grid-column: 1; grid-row: 2; border-radius: 6px 0 0 6px }
+  .dpad .mid { grid-column: 2; grid-row: 2 }
+  .dpad .right { grid-column: 3; grid-row: 2; border-radius: 0 6px 6px 0 }
+  .dpad .down { grid-column: 2; grid-row: 3; border-radius: 0 0 6px 6px }
+  .ab { display: flex; gap: 14px; transform: rotate(-24deg); margin-right: 4px }
+  .ab button { width: 50px; height: 50px; border-radius: 50%; background: #9a2257; color: #e9d7df; font: 700 15px var(--sans); box-shadow: 0 3px 0 rgba(0,0,0,.3) }
+  .ab .b { margin-top: 22px }
+  .ss { display: flex; justify-content: center; gap: 22px; margin-top: 22px; transform: rotate(-24deg) }
+  .ss button { display: flex; flex-direction: column; align-items: center; gap: 4px; font: 700 10px var(--sans); color: #5f6172; letter-spacing: .06em }
+  .ss i { width: 46px; height: 12px; border-radius: 8px; background: #7d7e8a }
+  .gb button:global(.on), .ab button:active, .dpad button:active { filter: brightness(1.5) }
+  .side { display: flex; flex-direction: column; gap: 12px; max-width: 420px }
+  .status { font: 400 13px var(--mono); color: var(--muted); min-height: 1.5em }
+  .help { font-size: 15px; color: var(--ink) }
+  .credit { font-size: 13px; color: var(--muted) }
+  .credit a { text-decoration: underline }
+</style>

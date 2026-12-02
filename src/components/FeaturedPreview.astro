@@ -1,0 +1,52 @@
+---
+/** Pantallita animada de cada proyecto destacado. Al pulsarla se abre su página con la demo completa. */
+import { ui, type Lang } from '../i18n/ui';
+interface Props { slug: string; lang: Lang; href: string }
+const { slug, lang, href } = Astro.props;
+const t = ui[lang];
+const es = lang === 'es';
+const leo = es
+  ? [['l', '¡Buenos días, Carmen! ¿Ha dormido bien esta noche?'], ['u', 'Regular… me desperté varias veces.'], ['l', 'Vaya. ¿Y le apetece salir hoy a dar su paseo?'], ['u', 'Hoy no tengo muchas ganas, la verdad.']]
+  : [['l', 'Good morning, Carmen! Did you sleep well last night?'], ['u', 'So-so… I woke up several times.'], ['l', 'Oh dear. Do you feel like going for your walk today?'], ['u', "Not really, to be honest."]];
+---
+<a class="device" href={href} aria-label={`${t.tryDemo}: ${slug}`}>
+  {slug === 'mencionalia' && (
+    <div class="screen" data-mini="mencionalia">
+      <div class="bar"><i></i><i></i><i></i>&nbsp;mencionalia — {es ? 'escaneo' : 'scan'}</div><span class="sim">{t.demoSim}</span>
+      <div class="sc-body">
+        <div class="mm">
+          <div class="ring" style="--p:0"><b>0%</b></div>
+          <div class="bars">
+            <div>ChatGPT<em><span data-w="72"></span></em>8/12</div>
+            <div>Gemini<em><span data-w="54"></span></em>6/12</div>
+            <div>{es ? 'Rival A' : 'Rival A'}<em><span data-w="81"></span></em>74%</div>
+          </div>
+        </div>
+        <div class="mlog" data-lines={JSON.stringify(es
+          ? ['→ consultando ChatGPT · 12 prompts', '→ consultando Gemini · 12 prompts', '✓ 31 menciones · 9 fuentes · 3 competidores']
+          : ['→ querying ChatGPT · 12 prompts', '→ querying Gemini · 12 prompts', '✓ 31 mentions · 9 sources · 3 competitors'])}></div>
+      </div>
+    </div>
+  )}
+  {slug === 'leo' && (
+    <div class="screen" data-mini="leo">
+      <div class="bar"><i></i><i></i><i></i>&nbsp;leo — {es ? 'modo voz' : 'voice mode'}</div><span class="sim">{t.demoSim}</span>
+      <div class="sc-body">{leo.map(([who, txt]) => <div class:list={['bub', who]}>{txt}</div>)}</div>
+      <div class="gds"><small>GDS-15 · {es ? 'ítems evaluados de forma indirecta' : 'items assessed indirectly'}</small><div class="gds-bar"></div></div>
+    </div>
+  )}
+  {slug === 'voiceinvoice' && (
+    <div class="screen" data-mini="voiceinvoice">
+      <div class="bar"><i></i><i></i><i></i>&nbsp;voiceinvoice</div><span class="sim">{t.demoSim}</span>
+      <div class="sc-body">
+        <div class="vwave"></div>
+        <div class="inv">
+          <div class="h"><span>{es ? 'FACTURA' : 'INVOICE'} 2026-014</span><span>PDF ↓</span></div>
+          <div class="l"><span>{es ? 'Cambio de grifo · 2 h × 35 €' : 'Tap replacement · 2 h × €35'}</span><span>{es ? '70,00 €' : '€70.00'}</span></div>
+          <div class="l"><span>{es ? 'IVA 21 %' : 'VAT 21%'}</span><span>{es ? '14,70 €' : '€14.70'}</span></div>
+          <div class="t"><span>Total</span><span>{es ? '84,70 €' : '€84.70'}</span></div>
+        </div>
+      </div>
+    </div>
+  )}
+</a>

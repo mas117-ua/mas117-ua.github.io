@@ -1,0 +1,8 @@
+---
+import { ui, type Lang } from '../i18n/ui';
+interface Props { lang: Lang }
+const t = ui[Astro.props.lang];
+---
+<footer>
+  <div class="wrap"><span>{t.footerLeft}</span><span>{t.footerRight}</span></div>
+</footer>

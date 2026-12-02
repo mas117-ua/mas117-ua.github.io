@@ -1,0 +1,210 @@
+---
+import type { Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const es = Astro.props.lang === 'es';
+const T = es
+  ? {
+      chartTitle: 'Variación trimestral del PIB: real frente a predicción',
+      models: [['multimodal', 'Multimodal (texto + PIB anterior)'], ['rnn', 'RNN (solo texto)'], ['mlp', 'MLP (solo texto)']],
+      real: 'PIB real', pred: 'Predicción', err: 'Error', noPrev: 'Sin PIB anterior: el modelo solo tiene los tweets',
+      runNote: 'Valores por trimestre de una ejecución del notebook. En la del informe final, el multimodal dio MAE 1,90 y RMSE 3,42 (la red no es determinista); MLP y RNN coinciden con el informe.',
+      table: 'Ver los datos en tabla', q: 'Trimestre',
+      limeTitle: 'Qué palabras mueven la predicción (LIME)',
+      limeLead: 'Elige un tweet. Las palabras aparecen ya preprocesadas (minúsculas, sin stopwords y con stemming), que es lo que ve el modelo.',
+      up: 'empuja hacia arriba', down: 'empuja hacia abajo', prev: 'PIB anterior', realQ: 'PIB real del trimestre',
+      limeNote: 'LIME también destapa correlaciones espurias: «diari» o «pgv» pesan mucho sin decir nada de la economía, y «rajoy» pesa en negativo porque coincide con los años de crisis. Por eso conviene explicar un modelo antes de fiarse de él.',
+      archTitle: 'El modelo de dos ramas',
+      text: 'Tweets del trimestre', textB: 'Embedding(64) → BiLSTM(64) → Dropout(0,3)', num: 'PIB del trimestre anterior', numB: 'Dense(16)', join: 'Concatenate → Dense(32) → Dropout → salida lineal',
+    }
+  : {
+      chartTitle: 'Quarterly GDP change: actual vs prediction',
+      models: [['multimodal', 'Multimodal (text + previous GDP)'], ['rnn', 'RNN (text only)'], ['mlp', 'MLP (text only)']],
+      real: 'Actual GDP', pred: 'Prediction', err: 'Error', noPrev: 'No previous GDP: the model only has the tweets',
+      runNote: 'Per-quarter values from one notebook run. In the final report run, the multimodal model scored MAE 1.90 and RMSE 3.42 (the network is not deterministic); MLP and RNN match the report.',
+      table: 'Show the data as a table', q: 'Quarter',
+      limeTitle: 'Which words move the prediction (LIME)',
+      limeLead: 'Pick a tweet. Words are shown already preprocessed (lowercase, no stopwords, stemmed, in Spanish), which is what the model sees.',
+      up: 'pushes up', down: 'pushes down', prev: 'Previous GDP', realQ: 'Actual GDP that quarter',
+      limeNote: 'LIME also exposes spurious correlations: "diari" or "pgv" weigh a lot without saying anything about the economy, and "rajoy" weighs negatively because it coincides with the crisis years. That is why a model should be explained before it is trusted.',
+      archTitle: 'The two-branch model',
+      text: "The quarter's tweets", textB: 'Embedding(64) → BiLSTM(64) → Dropout(0.3)', num: "Previous quarter's GDP", numB: 'Dense(16)', join: 'Concatenate → Dense(32) → Dropout → linear output',
+    };
+---
+<div class="pib" data-pib data-t={JSON.stringify({ real: T.real, pred: T.pred, err: T.err, noPrev: T.noPrev, up: T.up, down: T.down, prev: T.prev, realQ: T.realQ, dec: es ? ',' : '.' })}>
+  <div class="chart-card">
+    <div class="ch-head">
+      <h3>{T.chartTitle}</h3>
+      <div class="seg" role="group">{T.models.map(([k, l], i) => <button data-model={k} aria-pressed={i === 0 ? 'true' : 'false'}>{l}</button>)}</div>
+    </div>
+    <div class="metrics" data-metrics aria-live="polite"></div>
+    <div class="chart" data-chart></div>
+    <div class="legend"><span><i class="sw real"></i>{T.real}</span><span><i class="sw pred" data-legend-pred></i>{T.pred}</span></div>
+    <p class="small">{T.runNote}</p>
+    <details><summary>{T.table}</summary><div data-table></div></details>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <h3>{T.limeTitle}</h3>
+      <p class="small">{T.limeLead}</p>
+      <div class="tweets" data-tweets></div>
+      <div class="lime" data-lime aria-live="polite"></div>
+      <p class="small">{T.limeNote}</p>
+    </div>
+    <div class="card">
+      <h3>{T.archTitle}</h3>
+      <div class="arch">
+        <div class="br"><b>{T.text}</b><span>{T.textB}</span></div>
+        <div class="br"><b>{T.num}</b><span>{T.numB}</span></div>
+        <div class="ar" aria-hidden="true">↓ ↓</div>
+        <div class="jn">{T.join}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { QUARTERS, REAL, PRED, LIME } from '../../demos/pib/data';
+  type Model = keyof typeof PRED;
+  const COLORS: Record<Model, string> = { multimodal: 'var(--series-1)', rnn: 'var(--series-2)', mlp: 'var(--series-3)' };
+
+  document.querySelectorAll<HTMLElement>('[data-pib]').forEach((root) => {
+    const t = JSON.parse(root.dataset.t!) as Record<string, string>;
+    const fmt = (n: number, d = 2) => n.toFixed(d).replace('.', t.dec);
+    const chart = root.querySelector<HTMLElement>('[data-chart]')!;
+    const metrics = root.querySelector<HTMLElement>('[data-metrics]')!;
+    const table = root.querySelector<HTMLElement>('[data-table]')!;
+    const legendPred = root.querySelector<HTMLElement>('[data-legend-pred]')!;
+    let model: Model = 'multimodal';
+    let hover = -1;
+
+    function draw() {
+      const pred = PRED[model];
+      const W = Math.max(300, chart.clientWidth);
+      const H = W < 520 ? 230 : 290;
+      const m = { l: 34, r: 10, t: 12, b: 26 };
+      const iw = W - m.l - m.r, ih = H - m.t - m.b;
+      const yMax = 11, yMin = -11;
+      const x = (i: number) => m.l + (i / (QUARTERS.length - 1)) * iw;
+      const y = (v: number) => m.t + ((yMax - v) / (yMax - yMin)) * ih;
+      const path = (vals: number[]) => vals.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
+      let svg = `<svg width="${W}" height="${H}" role="img" aria-label="${t.real} / ${t.pred}">`;
+      for (const v of [-10, -5, 0, 5, 10]) {
+        svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? 'var(--muted)' : 'var(--grid-line)'}" stroke-width="1" ${v === 0 ? '' : 'stroke-dasharray="2 3"'}/>`;
+        svg += `<text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end" class="ax">${v > 0 ? '+' : ''}${v}%</text>`;
+      }
+      QUARTERS.forEach((q, i) => { if (q.endsWith('Q1')) svg += `<text x="${x(i)}" y="${H - 6}" text-anchor="start" class="ax">${q.slice(0, 4)}</text>`; });
+      // 2012-Q1: sin PIB anterior
+      svg += `<rect x="${x(0) - 7}" y="${m.t}" width="14" height="${ih}" fill="var(--accent)" opacity=".18" rx="3"/>`;
+      if (hover >= 0) svg += `<line x1="${x(hover)}" x2="${x(hover)}" y1="${m.t}" y2="${m.t + ih}" stroke="var(--muted)" stroke-width="1"/>`;
+      svg += `<path d="${path(REAL)}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+      svg += `<path d="${path(pred)}" fill="none" stroke="${COLORS[model]}" stroke-width="2" stroke-dasharray="6 4"/>`;
+      REAL.forEach((v, i) => (svg += `<circle cx="${x(i)}" cy="${y(v)}" r="${hover === i ? 5.5 : 4}" fill="var(--ink)" stroke="var(--card)" stroke-width="2"/>`));
+      pred.forEach((v, i) => (svg += `<rect x="${x(i) - 4}" y="${y(v) - 4}" width="8" height="8" rx="1.5" fill="${COLORS[model]}" stroke="var(--card)" stroke-width="2"/>`));
+      svg += `<rect x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent" data-hit/>`;
+      svg += '</svg>';
+      let tip = '';
+      if (hover >= 0) {
+        const left = Math.min(Math.max(x(hover) + 10, 0), W - 190);
+        tip = `<div class="tip" style="left:${left}px;top:${m.t}px"><b>${QUARTERS[hover]}</b><span><i class="sw real"></i>${t.real}: ${fmt(REAL[hover])}%</span><span><i class="sw" style="background:${COLORS[model]}"></i>${t.pred}: ${fmt(pred[hover])}%</span><span>${t.err}: ${fmt(Math.abs(pred[hover] - REAL[hover]))}</span>${hover === 0 && model === 'multimodal' ? `<small>${t.noPrev}</small>` : ''}</div>`;
+      }
+      chart.innerHTML = svg + tip;
+      const hit = chart.querySelector<SVGRectElement>('[data-hit]')!;
+      const onMove = (ev: PointerEvent) => {
+        const r = chart.getBoundingClientRect();
+        const i = Math.round(((ev.clientX - r.left - m.l) / iw) * (QUARTERS.length - 1));
+        const ni = Math.max(0, Math.min(QUARTERS.length - 1, i));
+        if (ni !== hover) { hover = ni; draw(); }
+      };
+      hit.addEventListener('pointermove', onMove);
+      hit.addEventListener('pointerdown', onMove);
+      chart.onpointerleave = () => { hover = -1; draw(); };
+
+      const e = pred.map((p, i) => p - REAL[i]);
+      const mae = e.reduce((a, b) => a + Math.abs(b), 0) / e.length;
+      const rmse = Math.sqrt(e.reduce((a, b) => a + b * b, 0) / e.length);
+      metrics.innerHTML = `<div><span>MAE</span><b>${fmt(mae)}</b></div><div><span>RMSE</span><b>${fmt(rmse)}</b></div>`;
+      legendPred.style.background = COLORS[model];
+      table.innerHTML = `<table><thead><tr><th>Q</th><th>${t.real}</th><th>MLP</th><th>RNN</th><th>Multimodal</th></tr></thead><tbody>${QUARTERS.map((q, i) => `<tr><td>${q}</td><td>${fmt(REAL[i])}</td><td>${fmt(PRED.mlp[i])}</td><td>${fmt(PRED.rnn[i])}</td><td>${fmt(PRED.multimodal[i])}</td></tr>`).join('')}</tbody></table>`;
+    }
+
+    root.querySelectorAll<HTMLButtonElement>('[data-model]').forEach((b) =>
+      b.addEventListener('click', () => {
+        model = b.dataset.model as Model;
+        root.querySelectorAll('[data-model]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+        draw();
+      }),
+    );
+    new ResizeObserver(() => draw()).observe(chart);
+
+    // ---- LIME
+    const tweets = root.querySelector<HTMLElement>('[data-tweets]')!;
+    const lime = root.querySelector<HTMLElement>('[data-lime]')!;
+    const order = [0, 5, 8, 1, 7, 2, 4, 3, 6, 9].filter((i) => LIME[i]);
+    function showLime(i: number) {
+      const l = LIME[i];
+      tweets.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.i) === i)));
+      const max = Math.max(...l.words.map(([, w]) => Math.abs(w)));
+      lime.innerHTML = `<p class="ctx">${l.prev !== null ? `${t.prev}: <b>${fmt(l.prev)}%</b> · ` : ''}${l.real !== null ? `${t.realQ}: <b>${fmt(l.real)}%</b>` : ''}</p>` +
+        [...l.words].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).map(([w, v]) =>
+          `<div class="wrow" title="${v > 0 ? t.up : t.down}"><span class="w">${w}</span><span class="track"><span class="bar ${v > 0 ? 'pos' : 'neg'}" style="width:${(Math.abs(v) / max) * 50}%"></span></span><span class="v">${v > 0 ? '+' : '−'}${fmt(Math.abs(v), 2)}</span></div>`).join('') +
+        `<p class="lg"><span><i class="sw pos"></i>${t.up}</span><span><i class="sw neg"></i>${t.down}</span></p>`;
+    }
+    tweets.innerHTML = order.map((i) => `<button data-i="${i}" aria-pressed="false">${LIME[i].text.split(' ').slice(0, 6).join(' ')}…</button>`).join('');
+    tweets.addEventListener('click', (e) => {
+      const b = (e.target as Element).closest<HTMLButtonElement>('button[data-i]');
+      if (b) showLime(Number(b.dataset.i));
+    });
+    showLime(order[0]);
+  });
+</script>
+
+<style>
+  .pib { display: flex; flex-direction: column; gap: 18px }
+  .chart-card, .card { border: 1.4px solid var(--soft); border-radius: 12px; background: var(--bg-white); padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0 }
+  h3 { font-size: 17px; letter-spacing: -.01em }
+  .ch-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap }
+  .seg { display: inline-flex; flex-wrap: wrap; border: 1.6px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card) }
+  .seg button { padding: 6px 11px; font-size: 13.5px; border-right: 1.4px solid var(--soft) }
+  .seg button:last-child { border-right: 0 }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: #161616; font-weight: 600 }
+  .metrics { display: flex; gap: 10px }
+  .metrics :global(div) { border: 1.4px solid var(--soft); border-radius: 10px; padding: 4px 12px; display: flex; gap: 8px; align-items: baseline }
+  .metrics :global(span) { font: 700 11px var(--mono); color: var(--muted) }
+  .metrics :global(b) { font-size: 19px }
+  .chart { position: relative; width: 100%; touch-action: pan-y }
+  .chart :global(svg) { display: block; overflow: visible }
+  .chart :global(.ax) { font: 400 11px var(--mono); fill: var(--muted) }
+  .chart :global(.tip) { position: absolute; pointer-events: none; background: var(--card); border: 1.4px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; display: flex; flex-direction: column; gap: 2px; box-shadow: var(--shadow-sm); width: 180px }
+  .chart :global(.tip small) { color: var(--muted); font-size: 11.5px }
+  :global(.pib .sw) { display: inline-block; width: 12px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle }
+  :global(.pib .sw.real) { background: var(--ink) }
+  :global(.pib .sw.pos) { background: var(--series-1); height: 10px }
+  :global(.pib .sw.neg) { background: var(--neg); height: 10px }
+  .legend { display: flex; gap: 16px; font-size: 13px; color: var(--muted) }
+  .small { font-size: 13px; color: var(--muted) }
+  details summary { cursor: pointer; font-size: 13.5px; color: var(--muted) }
+  details :global(table) { width: 100%; border-collapse: collapse; font: 400 12px var(--mono); margin-top: 8px }
+  details :global(th), details :global(td) { padding: 3px 6px; border-bottom: 1px solid var(--soft); text-align: right }
+  details :global(th:first-child), details :global(td:first-child) { text-align: left }
+  .two { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px }
+  @media (max-width: 860px) { .two { grid-template-columns: 1fr } }
+  .tweets { display: flex; flex-wrap: wrap; gap: 6px }
+  .tweets :global(button) { font: 400 12px var(--mono); border: 1.4px solid var(--soft); border-radius: 8px; padding: 4px 8px; background: var(--card) }
+  .tweets :global(button[aria-pressed="true"]) { border-color: var(--line); background: var(--accent); color: #161616 }
+  .lime :global(.ctx) { font-size: 13px; color: var(--muted); margin: 4px 0 8px }
+  .lime :global(.wrow) { display: grid; grid-template-columns: 110px 1fr 54px; gap: 8px; align-items: center; font-size: 13.5px; padding: 3px 0 }
+  .lime :global(.w) { font-family: var(--mono) }
+  .lime :global(.track) { position: relative; height: 14px; border-left: 0; background: linear-gradient(90deg, transparent calc(50% - .5px), var(--muted) calc(50% - .5px), var(--muted) calc(50% + .5px), transparent calc(50% + .5px)) }
+  .lime :global(.bar) { position: absolute; top: 2px; height: 10px; border-radius: 3px }
+  .lime :global(.bar.pos) { left: 50%; background: var(--series-1) }
+  .lime :global(.bar.neg) { right: 50%; background: var(--neg) }
+  .lime :global(.v) { font: 400 12px var(--mono); text-align: right }
+  .lime :global(.lg) { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 6px }
+  .arch { display: flex; flex-direction: column; gap: 8px }
+  .br, .jn { border: 1.4px solid var(--line); border-radius: 10px; background: var(--card); padding: 8px 12px; display: flex; flex-direction: column; gap: 2px }
+  .br b { font-size: 14px }
+  .br span, .jn { font: 400 12.5px var(--mono); color: var(--muted) }
+  .jn { background: var(--accent); color: #161616 }
+  .ar { text-align: center; color: var(--muted); letter-spacing: 1.5em }
+</style>

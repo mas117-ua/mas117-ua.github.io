@@ -1,0 +1,10 @@
+---
+/** Avatar animado (escribiendo y tomando café). Con "reducir movimiento" activado se muestra el estático. */
+import { memojiSrc, memojiAnimSrc } from '../lib/assets';
+interface Props { size: number; alt?: string }
+const { size, alt = '' } = Astro.props;
+---
+<picture>
+  {memojiSrc && memojiAnimSrc !== memojiSrc && <source media="(prefers-reduced-motion: reduce)" srcset={memojiSrc} />}
+  <img class="px" src={memojiAnimSrc} alt={alt} width={size} height={size} />
+</picture>

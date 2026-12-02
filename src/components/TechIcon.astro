@@ -1,0 +1,12 @@
+---
+import { TECH } from '../data/stack';
+interface Props { k: string }
+const tech = TECH[Astro.props.k];
+if (!tech) throw new Error(`Tecnología desconocida: ${Astro.props.k}`);
+---
+<span class="ti">
+  {tech.icon
+    ? <span class="ic"><img src={`/icons/${tech.icon}.svg`} alt="" width="19" height="19" loading="lazy" class={tech.mono ? 'mono-ic' : undefined} /></span>
+    : <span class="ic letter" aria-hidden="true">{tech.letter}</span>}
+  {tech.name}
+</span>

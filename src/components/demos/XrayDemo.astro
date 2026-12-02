@@ -1,0 +1,198 @@
+---
+/** Resultados reales de la práctica (README y figuras del repo chest-xray-pneumonia-cnn). */
+import type { Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const es = Astro.props.lang === 'es';
+const MODELS = [
+  { id: 'gap', es: 'Modelo 5 · GAP', en: 'Model 5 · GAP', auc: 0.9894, sd: 0.003, f1: 0.9695, fn: 150 },
+  { id: 'deep', es: 'Modelo 3 · profundo', en: 'Model 3 · deeper', auc: 0.9884, sd: 0.0026, f1: 0.9725, fn: 113 },
+  { id: 'dbl', es: 'Modelo 4 · doble conv', en: 'Model 4 · double conv', auc: 0.987, sd: 0.0029, f1: 0.974, fn: 108 },
+  { id: 'base', es: 'Base · LeNet-5', en: 'Baseline · LeNet-5', auc: 0.9865, sd: 0.0015, f1: 0.9643, fn: 152 },
+  { id: 'bn', es: 'Modelo 2 · BN + Dropout', en: 'Model 2 · BN + Dropout', auc: 0.9839, sd: 0.0061, f1: 0.9676, fn: 152 },
+];
+// Matrices acumuladas en los 10 pliegues (5.856 radiografías). Orden: [TN, FP, FN, TP]
+const CM = {
+  base: { tn: 1393, fp: 190, fn: 105, tp: 4168, auc: '0,9873', f1: '0,9658' },
+  final: { tn: 1510, fp: 73, fn: 167, tp: 4106, auc: '0,9925', f1: '0,9716' },
+};
+const T = es
+  ? {
+      tTitle: 'Torneo de arquitecturas (validación cruzada de 10 pliegues)', by: 'Ordenar por', metrics: { auc: 'AUC', f1: 'F1', fn: 'Falsos negativos' },
+      best: 'mejor', tNote: 'Según la métrica, gana un modelo distinto: GAP tiene el mejor AUC, pero la doble convolución es la que menos pacientes con neumonía se deja (108).',
+      cmTitle: 'Matriz de confusión: ¿qué significa cada error?', base: 'Base · LeNet-5', final: 'Modelo final',
+      cells: { tn: ['Sanos bien clasificados', 'Radiografía normal y el modelo dice normal.'], fp: ['Falsas alarmas', 'Sano, pero el modelo dice neumonía: una prueba de más.'], fn: ['Pacientes que se escapan', 'Tiene neumonía y el modelo dice normal: el error más grave.'], tp: ['Neumonías detectadas', 'Tiene neumonía y el modelo la detecta.'] },
+      real: 'Real', predicted: 'Predicción', normal: 'Normal', pneu: 'Neumonía',
+      sens: 'Sensibilidad', spec: 'Especificidad', sensH: 'de los enfermos, cuántos detecta', specH: 'de los sanos, cuántos acierta',
+      cmNote: 'El modelo final reduce las falsas alarmas un 62 % (190 → 73), pero se le escapan más pacientes (105 → 167). Por eso la conclusión de la práctica es que, para uso clínico, conviene priorizar la sensibilidad frente al AUC global.',
+      pTitle: 'Cómo se llegó al 0,9925', steps: [['LeNet-5', '0,9873', 'punto de partida'], ['+ GlobalAveragePooling', '0,9894', 'Wilcoxon p = 0,0137'], ['+ RMSprop', '0,9905', 'optimizador'], ['+ aumento realista', '0,9925', 'final: p = 0,0098 frente a la base']],
+      pNote: 'Aumento de datos con criterio médico: el volteo horizontal es anatómicamente plausible; el vertical, no. Lo que aporta el aumento por sí solo no es significativo (p = 0,065): el rendimiento ya estaba cerca del techo.',
+      data: 'Datos: Chest X-Ray Images (Kermany et al., CC BY 4.0), 5.856 radiografías.',
+    }
+  : {
+      tTitle: 'Architecture tournament (10-fold cross-validation)', by: 'Sort by', metrics: { auc: 'AUC', f1: 'F1', fn: 'False negatives' },
+      best: 'best', tNote: 'A different model wins depending on the metric: GAP has the best AUC, but double convolution misses the fewest pneumonia patients (108).',
+      cmTitle: 'Confusion matrix: what does each error mean?', base: 'Baseline · LeNet-5', final: 'Final model',
+      cells: { tn: ['Healthy, correctly classified', 'Normal X-ray and the model says normal.'], fp: ['False alarms', 'Healthy, but the model says pneumonia: one extra test.'], fn: ['Patients who slip through', 'Has pneumonia and the model says normal: the worst error.'], tp: ['Pneumonia detected', 'Has pneumonia and the model catches it.'] },
+      real: 'Actual', predicted: 'Predicted', normal: 'Normal', pneu: 'Pneumonia',
+      sens: 'Sensitivity', spec: 'Specificity', sensH: 'of the sick, how many it detects', specH: 'of the healthy, how many it gets right',
+      cmNote: 'The final model cuts false alarms by 62% (190 → 73), but more patients slip through (105 → 167). That is why the coursework concludes that, for clinical use, sensitivity should be prioritised over overall AUC.',
+      pTitle: 'How it got to 0.9925', steps: [['LeNet-5', '0.9873', 'starting point'], ['+ GlobalAveragePooling', '0.9894', 'Wilcoxon p = 0.0137'], ['+ RMSprop', '0.9905', 'optimizer'], ['+ realistic augmentation', '0.9925', 'final: p = 0.0098 vs. baseline']],
+      pNote: 'Medically sensible augmentation: horizontal flips are anatomically plausible; vertical flips are not. Augmentation on its own is not significant (p = 0.065): performance was already near its ceiling.',
+      data: 'Data: Chest X-Ray Images (Kermany et al., CC BY 4.0), 5,856 X-rays.',
+    };
+---
+<div class="xr" data-xray data-models={JSON.stringify(MODELS.map((m) => ({ ...m, name: es ? m.es : m.en })))} data-cm={JSON.stringify(CM)} data-t={JSON.stringify({ axFrom: es ? 'eje desde' : 'axis starts at', best: T.best, dec: es ? ',' : '.', sens: T.sens, spec: T.spec, sensH: T.sensH, specH: T.specH, cells: T.cells })}>
+  <section class="card">
+    <div class="head"><h3>{T.tTitle}</h3>
+      <div class="seg" role="group" aria-label={T.by}>{Object.entries(T.metrics).map(([k, l], i) => <button data-metric={k} aria-pressed={i === 0 ? 'true' : 'false'}>{l}</button>)}</div>
+    </div>
+    <div class="bars" data-bars></div>
+    <p class="small">{T.tNote}</p>
+  </section>
+
+  <section class="card">
+    <div class="head"><h3>{T.cmTitle}</h3>
+      <div class="seg" role="group">
+        <button data-cmsel="base" aria-pressed="false">{T.base}</button><button data-cmsel="final" aria-pressed="true">{T.final}</button>
+      </div>
+    </div>
+    <div class="cmwrap">
+      <div class="cm" data-cm-grid>
+        <span class="ax top">{T.predicted} →</span>
+        <span class="lab c1">{T.normal}</span><span class="lab c2">{T.pneu}</span>
+        <span class="lab r1">{T.real}: {T.normal}</span><span class="lab r2">{T.real}: {T.pneu}</span>
+        {(['tn', 'fp', 'fn', 'tp'] as const).map((k) => <button class={`cell ${k}`} data-cell={k}><b></b><small>{T.cells[k][0]}</small></button>)}
+      </div>
+      <div class="side">
+        <div class="derived" data-derived></div>
+        <p class="explain" data-explain aria-live="polite"></p>
+      </div>
+    </div>
+    <p class="small">{T.cmNote}</p>
+  </section>
+
+  <section class="card">
+    <h3>{T.pTitle}</h3>
+    <ol class="prog">{T.steps.map(([a, b, c]) => <li><span>{a}</span><b>{b}</b><small>{c}</small></li>)}</ol>
+    <p class="small">{T.pNote}</p>
+    <p class="small">{T.data}</p>
+  </section>
+</div>
+
+<script>
+  type M = { id: string; name: string; auc: number; sd: number; f1: number; fn: number };
+  document.querySelectorAll<HTMLElement>('[data-xray]').forEach((root) => {
+    const models: M[] = JSON.parse(root.dataset.models!);
+    const CM = JSON.parse(root.dataset.cm!) as Record<'base' | 'final', { tn: number; fp: number; fn: number; tp: number; auc: string; f1: string }>;
+    const t = JSON.parse(root.dataset.t!);
+    const fmt = (n: number, d: number) => n.toFixed(d).replace('.', t.dec);
+    const bars = root.querySelector<HTMLElement>('[data-bars]')!;
+
+    function drawBars(metric: 'auc' | 'f1' | 'fn') {
+      const asc = metric === 'fn'; // menos falsos negativos = mejor
+      const sorted = [...models].sort((a, b) => (asc ? a[metric] - b[metric] : b[metric] - a[metric]));
+      const vals = models.map((m) => m[metric]);
+      const lo = Math.min(...vals), hi = Math.max(...vals);
+      // eje recortado a propósito para ver diferencias pequeñas: se indica en la etiqueta
+      const min = metric === 'fn' ? 0 : lo - (hi - lo) * 0.6, max = metric === 'fn' ? hi * 1.05 : hi + (hi - lo) * 0.1;
+      bars.innerHTML = sorted.map((m, i) => {
+        const v = m[metric];
+        const w = ((v - min) / (max - min)) * 100;
+        const label = metric === 'fn' ? String(v) : fmt(v, 4) + (metric === 'auc' ? ` ± ${fmt(m.sd, 4)}` : '');
+        return `<div class="row ${i === 0 ? 'win' : ''}" title="${m.name}: ${label}"><span class="nm">${m.name}</span><span class="tr"><span class="b" style="width:${w.toFixed(1)}%"></span></span><span class="val">${label}${i === 0 ? ` <em>${t.best}</em>` : ''}</span></div>`;
+      }).join('') + (metric === 'fn' ? '' : `<p class="axnote">${metric.toUpperCase()} · ${t.axFrom} ${fmt(min, 4)}</p>`);
+    }
+    root.querySelectorAll<HTMLButtonElement>('[data-metric]').forEach((b) =>
+      b.addEventListener('click', () => {
+        root.querySelectorAll('[data-metric]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+        drawBars(b.dataset.metric as 'auc' | 'f1' | 'fn');
+      }),
+    );
+    drawBars('auc');
+
+    // ---- matriz de confusión
+    const grid = root.querySelector<HTMLElement>('[data-cm-grid]')!;
+    const derived = root.querySelector<HTMLElement>('[data-derived]')!;
+    const explain = root.querySelector<HTMLElement>('[data-explain]')!;
+    let sel: 'base' | 'final' = 'final';
+    let cellSel: 'tn' | 'fp' | 'fn' | 'tp' = 'fn';
+    function drawCM() {
+      const c = CM[sel];
+      const max = Math.max(c.tn, c.fp, c.fn, c.tp);
+      (['tn', 'fp', 'fn', 'tp'] as const).forEach((k) => {
+        const el = grid.querySelector<HTMLElement>(`[data-cell="${k}"]`)!;
+        el.querySelector('b')!.textContent = c[k].toLocaleString(t.dec === ',' ? 'es-ES' : 'en-GB');
+        // intensidad = log del recuento (rampa secuencial azul)
+        const a = 0.12 + 0.75 * (Math.log(c[k]) / Math.log(max));
+        el.style.setProperty('--a', a.toFixed(2));
+        el.setAttribute('aria-pressed', String(k === cellSel));
+      });
+      const sens = c.tp / (c.tp + c.fn), spec = c.tn / (c.tn + c.fp);
+      derived.innerHTML = `<div><span>AUC</span><b>${c.auc.replace(',', t.dec)}</b></div><div><span>F1</span><b>${c.f1.replace(',', t.dec)}</b></div><div title="${t.sensH}"><span>${t.sens}</span><b>${fmt(sens * 100, 1)} %</b><small>${t.sensH}</small></div><div title="${t.specH}"><span>${t.spec}</span><b>${fmt(spec * 100, 1)} %</b><small>${t.specH}</small></div>`;
+      const [title, text] = t.cells[cellSel];
+      explain.innerHTML = `<b>${title}: ${c[cellSel].toLocaleString(t.dec === ',' ? 'es-ES' : 'en-GB')}</b><br>${text}`;
+    }
+    root.querySelectorAll<HTMLButtonElement>('[data-cmsel]').forEach((b) =>
+      b.addEventListener('click', () => {
+        sel = b.dataset.cmsel as 'base' | 'final';
+        root.querySelectorAll('[data-cmsel]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+        drawCM();
+      }),
+    );
+    grid.querySelectorAll<HTMLButtonElement>('[data-cell]').forEach((b) =>
+      b.addEventListener('click', () => { cellSel = b.dataset.cell as typeof cellSel; drawCM(); }),
+    );
+    drawCM();
+  });
+</script>
+
+<style>
+  .xr { display: flex; flex-direction: column; gap: 18px }
+  .card { border: 1.4px solid var(--soft); border-radius: 12px; background: var(--bg-white); padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0 }
+  h3 { font-size: 17px; letter-spacing: -.01em }
+  .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap }
+  .seg { display: inline-flex; flex-wrap: wrap; border: 1.6px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card) }
+  .seg button { padding: 6px 11px; font-size: 13.5px; border-right: 1.4px solid var(--soft) }
+  .seg button:last-child { border-right: 0 }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: #161616; font-weight: 600 }
+  .bars { display: flex; flex-direction: column; gap: 6px }
+  .bars :global(.row) { display: grid; grid-template-columns: 170px 1fr 150px; gap: 10px; align-items: center; font-size: 14px }
+  @media (max-width: 600px) { .bars :global(.row) { grid-template-columns: 1fr 110px; } .bars :global(.tr) { grid-column: 1 / -1; grid-row: 2 } }
+  .bars :global(.tr) { height: 14px; background: var(--bg-gray); border-radius: 4px; overflow: hidden }
+  .bars :global(.b) { display: block; height: 100%; background: color-mix(in srgb, var(--series-1) 45%, transparent); border-radius: 0 4px 4px 0; transition: width .5s }
+  .bars :global(.row.win .b) { background: var(--series-1) }
+  .bars :global(.row.win .nm) { font-weight: 700 }
+  .bars :global(.val) { font: 400 12.5px var(--mono); text-align: right }
+  .bars :global(.val em) { font-style: normal; font-weight: 700; background: var(--accent); color: #161616; border-radius: 4px; padding: 0 5px; margin-left: 4px }
+  .bars :global(.axnote) { font: 400 11px var(--mono); color: var(--muted) }
+  .cmwrap { display: grid; grid-template-columns: minmax(0, 420px) 1fr; gap: 20px; align-items: start }
+  @media (max-width: 760px) { .cmwrap { grid-template-columns: 1fr } }
+  .cm { display: grid; grid-template-columns: 92px 1fr 1fr; grid-template-rows: auto auto 1fr 1fr; gap: 6px }
+  .cm .ax.top { grid-column: 2 / 4; font: 700 11px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .06em }
+  .cm .lab { font-size: 12.5px; color: var(--muted); display: flex; align-items: center }
+  .cm .c1 { grid-column: 2; grid-row: 2 } .cm .c2 { grid-column: 3; grid-row: 2 }
+  .cm .r1 { grid-column: 1; grid-row: 3 } .cm .r2 { grid-column: 1; grid-row: 4 }
+  .cm .cell { border-radius: 10px; min-height: 92px; padding: 10px; display: flex; flex-direction: column; justify-content: center; gap: 4px; text-align: left; background: color-mix(in srgb, var(--series-1) calc(var(--a, .3) * 100%), var(--bg-white)); border: 2px solid transparent; transition: background .4s }
+  .cm .cell b { font-size: 24px; line-height: 1 }
+  .cm .cell small { font-size: 12px; line-height: 1.25 }
+  .cm .cell[aria-pressed="true"] { border-color: var(--line); box-shadow: var(--shadow-sm) }
+  .cm .tn { grid-column: 2; grid-row: 3 } .cm .fp { grid-column: 3; grid-row: 3 }
+  .cm .fn { grid-column: 2; grid-row: 4 } .cm .tp { grid-column: 3; grid-row: 4 }
+  .cm .fn small::before { content: '⚠ '; }
+  .side { display: flex; flex-direction: column; gap: 12px }
+  .derived { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px }
+  .derived :global(div) { border: 1.4px solid var(--soft); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column }
+  .derived :global(span) { font: 700 11px var(--mono); color: var(--muted); text-transform: uppercase }
+  .derived :global(b) { font-size: 20px }
+  .derived :global(small) { font-size: 11.5px; color: var(--muted) }
+  .explain { font-size: 14px; border-left: 3px solid var(--accent); padding-left: 10px; min-height: 3em }
+  .prog { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; counter-reset: s }
+  @media (max-width: 760px) { .prog { grid-template-columns: repeat(2, 1fr) } }
+  .prog li { border: 1.4px solid var(--soft); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; background: var(--card) }
+  .prog li:last-child { border-color: var(--line); background: var(--accent); color: #161616 }
+  .prog li:last-child small { color: #3d3a2a }
+  .prog span { font-size: 13px }
+  .prog b { font-size: 22px; font-family: var(--mono) }
+  .prog small { font-size: 12px; color: var(--muted) }
+  .small { font-size: 13px; color: var(--muted) }
+</style>

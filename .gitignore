@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.astro/
+.env
+.env.*
+!.env.example
+bocetos/
+*.log
+.DS_Store
+worker/.wrangler/
+worker/node_modules/
+worker/.dev.vars
+
+# originales del avatar (la web usa las versiones de public/img)
+/me.png
+/me-*.gif
+
+# CV y otros documentos personales: nunca al repo
+/CV_*.pdf
+*.pdf
+!public/**/*.pdf

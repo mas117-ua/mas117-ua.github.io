@@ -1,0 +1,168 @@
+---
+/**
+ * CIFAR-10: arquitecturas reales de main.py (repo Computer-vision-and-learning) con su forma de salida y
+ * número de parámetros calculados exactamente (mismas fórmulas que Keras). El repo no guarda resultados de
+ * entrenamiento, así que aquí no se muestra ninguna precisión.
+ */
+import type { Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const es = Astro.props.lang === 'es';
+
+type Shape = number[];
+type Layer = { name: string; out: Shape; params: number };
+type Spec =
+  | { t: 'dense'; units: number; act?: string }
+  | { t: 'conv'; f: number; k: number; same?: boolean }
+  | { t: 'pool' }
+  | { t: 'flatten' }
+  | { t: 'dropout'; p: number };
+
+function build(input: Shape, specs: Spec[]): Layer[] {
+  let s = input;
+  const out: Layer[] = [{ name: 'Input', out: s, params: 0 }];
+  for (const sp of specs) {
+    if (sp.t === 'dense') {
+      const inp = s[s.length - 1];
+      s = [sp.units];
+      out.push({ name: `Dense(${sp.units}${sp.act ? ', ' + sp.act : ''})`, out: s, params: inp * sp.units + sp.units });
+    } else if (sp.t === 'conv') {
+      const [h, w, c] = s;
+      const o = sp.same ? [h, w] : [h - sp.k + 1, w - sp.k + 1];
+      s = [o[0], o[1], sp.f];
+      out.push({ name: `Conv2D(${sp.f}, ${sp.k}×${sp.k}${sp.same ? ", same" : ''})`, out: s, params: sp.k * sp.k * c * sp.f + sp.f });
+    } else if (sp.t === 'pool') {
+      s = [Math.floor(s[0] / 2), Math.floor(s[1] / 2), s[2]];
+      out.push({ name: 'MaxPooling2D(2×2)', out: s, params: 0 });
+    } else if (sp.t === 'flatten') {
+      s = [s.reduce((a, b) => a * b, 1)];
+      out.push({ name: 'Flatten', out: s, params: 0 });
+    } else {
+      out.push({ name: `Dropout(${String(sp.p).replace('.', es ? ',' : '.')})`, out: s, params: 0 });
+    }
+  }
+  return out;
+}
+
+const MODELS = [
+  { id: 'a', task: es ? 'Tarea A · MLP básico' : 'Task A · basic MLP', layers: build([3072], [{ t: 'dense', units: 32, act: 'sigmoid' }, { t: 'dense', units: 10, act: 'softmax' }]) },
+  { id: 'f', task: es ? 'Tarea F · MLP de 3 capas' : 'Task F · 3-layer MLP', layers: build([3072], [{ t: 'dense', units: 128, act: 'elu' }, { t: 'dense', units: 64, act: 'elu' }, { t: 'dense', units: 32, act: 'elu' }, { t: 'dense', units: 10, act: 'softmax' }]) },
+  { id: 'g0', task: es ? 'Tarea G · CNN sin MaxPooling' : 'Task G · CNN without MaxPooling', layers: build([32, 32, 3], [{ t: 'conv', f: 16, k: 3 }, { t: 'conv', f: 32, k: 3 }, { t: 'flatten' }, { t: 'dense', units: 10, act: 'softmax' }]) },
+  { id: 'g1', task: es ? 'Tarea G · CNN con MaxPooling' : 'Task G · CNN with MaxPooling', layers: build([32, 32, 3], [{ t: 'conv', f: 16, k: 3 }, { t: 'pool' }, { t: 'conv', f: 32, k: 3 }, { t: 'pool' }, { t: 'flatten' }, { t: 'dense', units: 10, act: 'softmax' }]) },
+  { id: 'l', task: es ? 'Tarea L · CNN final' : 'Task L · final CNN', layers: build([32, 32, 3], [{ t: 'conv', f: 32, k: 3, same: true }, { t: 'pool' }, { t: 'conv', f: 64, k: 3, same: true }, { t: 'pool' }, { t: 'flatten' }, { t: 'dense', units: 128, act: 'relu' }, { t: 'dropout', p: 0.5 }, { t: 'dense', units: 10, act: 'softmax' }]) },
+];
+const nf = (n: number) => n.toLocaleString(es ? 'es-ES' : 'en-GB');
+const T = es
+  ? {
+      pick: 'Arquitecturas del código de la práctica', layer: 'Capa', out: 'Salida', params: 'Parámetros', total: 'Total de parámetros',
+      insight: 'Compara las dos CNN de la tarea G: sin MaxPooling, Flatten produce 25.088 valores y la capa de salida acumula el 98 % de los parámetros; con MaxPooling el modelo baja a 16.618 parámetros, unas 15 veces menos. Y el MLP pierde la estructura espacial al aplanar la imagen desde el principio.',
+      honest: 'Los resultados de los entrenamientos no se guardaron en el repositorio, así que aquí no muestro precisiones: solo las arquitecturas reales del código y su coste, calculado con las mismas fórmulas que Keras.',
+      expTitle: 'Qué se estudió', classes: 'Las 10 clases de CIFAR-10 (imágenes de 32 × 32 en color)',
+      exps: [
+        ['MLP', 'Épocas, tamaño de lote (8 a 256), funciones de activación (ReLU, Leaky ReLU, tanh, ELU y SELU), número de neuronas (16, 32 y 64) y de capas. 5 repeticiones por configuración.'],
+        ['CNN', 'Efecto de MaxPooling, tamaño del kernel (3×3, 5×5 y 7×7) y arquitecturas más profundas (32 → 64 → 128 → 256 filtros con padding «same»).'],
+        ['Generalización', 'Un dataset propio de fotos para comprobar si los modelos aciertan fuera de CIFAR-10.'],
+      ],
+      cls: ['avión', 'coche', 'pájaro', 'gato', 'ciervo', 'perro', 'rana', 'caballo', 'barco', 'camión'],
+    }
+  : {
+      pick: 'Architectures from the coursework code', layer: 'Layer', out: 'Output', params: 'Parameters', total: 'Total parameters',
+      insight: 'Compare the two task G CNNs: without MaxPooling, Flatten outputs 25,088 values and the output layer holds 98% of the parameters; with MaxPooling the model drops to 16,618 parameters, about 15 times fewer. And the MLP loses spatial structure by flattening the image from the start.',
+      honest: 'Training results were not saved in the repository, so no accuracies are shown here: only the real architectures from the code and their cost, computed with the same formulas Keras uses.',
+      expTitle: 'What was studied', classes: 'The 10 CIFAR-10 classes (32 × 32 colour images)',
+      exps: [
+        ['MLP', 'Epochs, batch size (8 to 256), activation functions (ReLU, Leaky ReLU, tanh, ELU and SELU), number of neurons (16, 32 and 64) and of layers. 5 repetitions per configuration.'],
+        ['CNN', 'Effect of MaxPooling, kernel size (3×3, 5×5 and 7×7) and deeper architectures (32 → 64 → 128 → 256 filters with "same" padding).'],
+        ['Generalisation', 'A custom photo dataset to check whether the models work beyond CIFAR-10.'],
+      ],
+      cls: ['airplane', 'automobile', 'bird', 'cat', 'deer', 'dog', 'frog', 'horse', 'ship', 'truck'],
+    };
+---
+<div class="cf" data-cifar>
+  <section class="card">
+    <div class="head"><h3>{T.pick}</h3></div>
+    <div class="tabs" role="tablist">{MODELS.map((m, i) => <button role="tab" aria-selected={i === 3 ? 'true' : 'false'} data-tab={m.id}>{m.task}</button>)}</div>
+    {MODELS.map((m, i) => {
+      const total = m.layers.reduce((a, l) => a + l.params, 0);
+      const max = Math.max(...m.layers.map((l) => l.params));
+      return (
+        <div class="panel" data-panel={m.id} hidden={i !== 3}>
+          <div class="tot"><span>{T.total}</span><b>{nf(total)}</b></div>
+          <table>
+            <thead><tr><th>{T.layer}</th><th>{T.out}</th><th>{T.params}</th><th class="barh"></th></tr></thead>
+            <tbody>{m.layers.map((l) => (
+              <tr>
+                <td class="nm">{l.name}</td>
+                <td class="mono">{l.out.join(' × ')}</td>
+                <td class="mono num">{nf(l.params)}</td>
+                <td class="barc"><span class="bar" style={`width:${max ? ((l.params / max) * 100).toFixed(1) : 0}%`}></span>{l.params > 0 && <small>{Math.round((l.params / total) * 100)} %</small>}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      );
+    })}
+    <p class="insight">{T.insight}</p>
+    <p class="small">{T.honest}</p>
+  </section>
+
+  <div class="two">
+    <section class="card">
+      <h3>{T.expTitle}</h3>
+      <ul class="exps">{T.exps.map(([h, d]) => <li><b>{h}</b><span>{d}</span></li>)}</ul>
+    </section>
+    <section class="card">
+      <h3>{T.classes}</h3>
+      <div class="cls">{T.cls.map((c, i) => <span><i>{i}</i>{c}</span>)}</div>
+    </section>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-cifar]').forEach((root) => {
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-tab]')];
+    tabs.forEach((b, i) => {
+      const select = () => {
+        tabs.forEach((o) => { o.setAttribute('aria-selected', String(o === b)); o.tabIndex = o === b ? 0 : -1; });
+        root.querySelectorAll<HTMLElement>('[data-panel]').forEach((p) => (p.hidden = p.dataset.panel !== b.dataset.tab));
+      };
+      b.addEventListener('click', select);
+      b.addEventListener('keydown', (e) => {
+        const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (d) { e.preventDefault(); const n = tabs[(i + d + tabs.length) % tabs.length]; n.focus(); n.click(); }
+      });
+    });
+  });
+</script>
+
+<style>
+  .cf { display: flex; flex-direction: column; gap: 18px }
+  .card { border: 1.4px solid var(--soft); border-radius: 12px; background: var(--bg-white); padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0 }
+  h3 { font-size: 17px; letter-spacing: -.01em }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px }
+  .tabs button { border: 1.4px solid var(--soft); border-radius: 8px; padding: 6px 10px; font-size: 13.5px; background: var(--card) }
+  .tabs button[aria-selected="true"] { border-color: var(--line); background: var(--accent); color: #161616; font-weight: 600 }
+  .panel[hidden] { display: none }
+  .tot { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px }
+  .tot span { font: 700 11px var(--mono); text-transform: uppercase; color: var(--muted) }
+  .tot b { font-size: 26px; letter-spacing: -.02em }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px }
+  th { text-align: left; font: 700 10.5px var(--mono); text-transform: uppercase; color: var(--muted); padding: 6px 8px; border-bottom: 1.4px solid var(--soft) }
+  td { padding: 6px 8px; border-bottom: 1px solid var(--soft); vertical-align: middle }
+  .mono { font-family: var(--mono); font-size: 12.5px; white-space: nowrap }
+  .num { text-align: right }
+  .barc { width: 34%; position: relative }
+  .bar { display: inline-block; height: 10px; background: var(--series-1); border-radius: 0 4px 4px 0; vertical-align: middle; min-width: 0 }
+  .barc small { font: 400 11px var(--mono); color: var(--muted); margin-left: 6px }
+  @media (max-width: 600px) { .barh, .barc { display: none } td, th { padding: 5px 4px } .mono { font-size: 11.5px } }
+  .insight { font-size: 14.5px; border-left: 3px solid var(--accent); padding-left: 10px }
+  .small { font-size: 13px; color: var(--muted) }
+  .two { display: grid; grid-template-columns: 1.3fr 1fr; gap: 18px }
+  @media (max-width: 860px) { .two { grid-template-columns: 1fr } }
+  .exps { list-style: none; display: flex; flex-direction: column; gap: 10px }
+  .exps li { display: flex; flex-direction: column; gap: 2px }
+  .exps b { font-size: 14.5px }
+  .exps span { font-size: 13.5px; color: var(--muted) }
+  .cls { display: flex; flex-wrap: wrap; gap: 6px }
+  .cls span { border: 1.4px solid var(--soft); border-radius: 8px; padding: 4px 9px; font-size: 13.5px; display: inline-flex; gap: 6px; align-items: center; background: var(--card) }
+  .cls i { font: 700 11px var(--mono); color: var(--muted); font-style: normal }
+</style>

@@ -1,0 +1,19 @@
+name = "mihai-portfolio-chat"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Modelo (capa gratuita de la API de Gemini). Gemma 4: "gemma-4-26b-a4b-it" (MoE, más rápido) o "gemma-4-31b-it" (más lento, algo mejor).
+GEMINI_MODEL = "gemma-4-26b-a4b-it"
+# Respaldo si Gemma está saturado o sin cuota (tiene su propia cuota gratuita).
+FALLBACK_MODEL = "gemini-3.5-flash-lite"
+# Orígenes que pueden llamar al chat (separados por comas). Añade aquí tu dominio propio.
+ALLOWED_ORIGINS = "https://mas117-ua.github.io,http://localhost:4321,http://127.0.0.1:4321"
+
+# Límite por IP: 8 preguntas por minuto.
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+simple = { limit = 8, period = 60 }
+
+# La clave NO va aquí. Se guarda como secreto con:  npx wrangler secret put GEMINI_API_KEY

@@ -1,0 +1,86 @@
+---
+import type { Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const es = Astro.props.lang === 'es';
+const t = es
+  ? {
+      dec: ',', cost: 'Coste', cal: 'Calorías', expanded: 'Nodos expandidos', steps: 'Pasos', config: 'Configuración',
+      noPath: 'No hay camino entre esos dos puntos.', searching: 'Buscando…', euclidea: 'Euclídea', octil: 'Octil',
+      hint: 'Toca el mapa para mover al conejo 🐇 y la zanahoria 🥕, y pulsa «Buscar».',
+      cmpNote: 'En amarillo, el mejor valor de cada columna. Con diagonales de coste 1,5, Manhattan sobrestima la distancia (no es admisible): expande menos nodos, pero a veces no encuentra el camino más corto. A*ε (ε = 0,5) expande, entre los nodos con f ≤ 1,5·f mínima, el que pisa el terreno con menos calorías. Es una decisión local, así que no siempre reduce las calorías del camino completo: compruébalo moviendo el conejo y la zanahoria.',
+    }
+  : {
+      dec: '.', cost: 'Cost', cal: 'Calories', expanded: 'Expanded nodes', steps: 'Steps', config: 'Configuration',
+      noPath: 'There is no path between those two points.', searching: 'Searching…', euclidea: 'Euclidean', octil: 'Octile',
+      hint: 'Tap the map to move the rabbit 🐇 and the carrot 🥕, then press “Search”.',
+      cmpNote: 'Highlighted: the best value in each column. With diagonal moves costing 1.5, Manhattan overestimates the distance (it is not admissible): it expands fewer nodes but sometimes misses the shortest path. A*ε (ε = 0.5) expands, among the nodes with f ≤ 1.5·minimum f, the one on the terrain with the fewest calories. It is a local decision, so it does not always lower the calories of the whole path: try moving the rabbit and the carrot.',
+    };
+const L = es
+  ? { map: 'Mapa', alg: 'Algoritmo', heur: 'Heurística', place: 'Colocar', small: 'Pequeño', big: 'Grande', maze: 'Laberinto', start: '🐇 Inicio', goal: '🥕 Meta', run: '▶ Buscar', cmp: 'Comparar las 4', orig: 'Manhattan (original)', legend: ['Hierba · 2 cal', 'Agua · 4 cal', 'Roca · 6 cal', 'Muro', 'Camino'] }
+  : { map: 'Map', alg: 'Algorithm', heur: 'Heuristic', place: 'Place', small: 'Small', big: 'Large', maze: 'Maze', start: '🐇 Start', goal: '🥕 Goal', run: '▶ Search', cmp: 'Compare all 4', orig: 'Manhattan (original)', legend: ['Grass · 2 cal', 'Water · 4 cal', 'Rock · 6 cal', 'Wall', 'Path'] };
+---
+<div class="astar" data-astar data-t={JSON.stringify(t)}>
+  <div class="ctl">
+    <div class="grp"><span>{L.map}</span><div class="seg" data-group="map">
+      <button data-v="pequeno" aria-pressed="false">{L.small}</button><button data-v="grande" aria-pressed="true">{L.big}</button><button data-v="laberinto" aria-pressed="false">{L.maze}</button>
+    </div></div>
+    <div class="grp"><span>{L.alg}</span><div class="seg" data-group="alg">
+      <button data-v="astar" aria-pressed="true">A*</button><button data-v="astar-epsilon" aria-pressed="false">A*ε</button>
+    </div></div>
+    <div class="grp"><span>{L.heur}</span><div class="seg" data-group="heur">
+      <button data-v="manhattan" aria-pressed="true">{L.orig}</button><button data-v="euclidea" aria-pressed="false">{t.euclidea}</button><button data-v="octil" aria-pressed="false">{t.octil}</button>
+    </div></div>
+    <div class="grp"><span>{L.place}</span><div class="seg" data-group="place">
+      <button data-v="start" aria-pressed="true">{L.start}</button><button data-v="goal" aria-pressed="false">{L.goal}</button>
+    </div></div>
+  </div>
+
+  <div class="board"><canvas aria-label={es ? 'Mapa de la búsqueda A*' : 'A* search map'}></canvas></div>
+
+  <div class="legend" aria-hidden="true">
+    <span><i style="background:rgb(250,180,160)"></i>{L.legend[0]}</span>
+    <span><i style="background:rgb(173,216,230)"></i>{L.legend[1]}</span>
+    <span><i style="background:rgb(110,75,48)"></i>{L.legend[2]}</span>
+    <span><i style="background:rgb(30,70,140)"></i>{L.legend[3]}</span>
+    <span><i style="background:rgb(255,214,0)"></i>{L.legend[4]}</span>
+  </div>
+
+  <div class="bottom">
+    <div class="stats" data-stats aria-live="polite"></div>
+    <div class="btns"><button class="pill yellow" data-run>{L.run}</button><button class="pill" data-cmp>{L.cmp}</button></div>
+  </div>
+  <div class="cmp" data-compare aria-live="polite"></div>
+</div>
+
+<script>
+  import { initAstar } from '../../demos/astar/ui';
+  document.querySelectorAll<HTMLElement>('[data-astar]').forEach(initAstar);
+</script>
+
+<style>
+  .astar { display: flex; flex-direction: column; gap: 14px }
+  .ctl { display: flex; flex-wrap: wrap; gap: 12px 18px }
+  .grp { display: flex; flex-direction: column; gap: 6px }
+  .grp > span { font: 700 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted) }
+  .seg { display: inline-flex; border: 1.6px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card) }
+  .seg button { padding: 7px 12px; font-size: 14px; border-right: 1.4px solid var(--soft); white-space: nowrap }
+  .seg button:last-child { border-right: 0 }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: #161616; font-weight: 600 }
+  .board { width: 100%; display: flex; justify-content: center; overflow: hidden; border-radius: 8px }
+  canvas { display: block; cursor: crosshair; touch-action: manipulation; border-radius: 6px }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--muted) }
+  .legend span { display: inline-flex; align-items: center; gap: 6px }
+  .legend i { width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(0,0,0,.25) }
+  .bottom { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; min-height: 52px; align-items: center }
+  .stats :global(div) { border: 1.4px solid var(--soft); border-radius: 10px; padding: 6px 12px; background: var(--bg-white); display: flex; flex-direction: column; min-width: 84px }
+  .stats :global(span) { font-size: 12px; color: var(--muted) }
+  .stats :global(b) { font-size: 20px; line-height: 1.2 }
+  .stats :global(.muted), .cmp :global(.muted) { color: var(--muted); font-size: 14px }
+  .cmp :global(table) { width: 100%; border-collapse: collapse; font-size: 14.5px; margin-top: 4px }
+  .cmp :global(th), .cmp :global(td) { text-align: left; padding: 8px 10px; border-bottom: 1.4px solid var(--soft) }
+  .cmp :global(th) { font: 700 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted) }
+  .cmp :global(td.best) { background: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 700 }
+  .cmp :global(p) { margin-top: 8px }
+  @media (max-width: 560px) { .seg button { padding: 7px 9px; font-size: 13px } }
+</style>

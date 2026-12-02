@@ -1,0 +1,103 @@
+---
+import type { Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const es = lang === 'es';
+const t = es
+  ? {
+      turn: 'Turno', batch: 'Análisis diferido', done: 'Fin de la demo · la escala continúa en la siguiente sesión',
+      score: 'Síntomas: {sym} · ítems puntuados: {scored}/15', hint: 'Pulsa «Siguiente turno» o «Reproducir» para ver qué hace cada agente.',
+      play: '⏵ Reproducir', pause: '⏸ Pausar', voiceOn: '🔊 Voz activada', voiceOff: '🔈 Escuchar a Leo',
+    }
+  : {
+      turn: 'Turn', batch: 'Deferred analysis', done: 'End of the demo · the scale continues in the next session',
+      score: 'Symptoms: {sym} · items scored: {scored}/15', hint: 'Press "Next turn" or "Play" to see what each agent does.',
+      play: '⏵ Play', pause: '⏸ Pause', voiceOn: '🔊 Voice on', voiceOff: '🔈 Hear Leo',
+    };
+const L = es
+  ? { sees: 'Lo que ve Carmen', inside: 'Lo que pasa por dentro', next: 'Siguiente turno ▶', reset: '↺ Reiniciar', scale: 'Escala GDS-15', note: 'Conversación de ejemplo con una paciente ficticia. Las preguntas son variantes reales del banco de Leo y la lógica es la del orquestador. La voz es la del navegador; Leo usa Kokoro, en local.', legend: [['pending', 'pendiente'], ['asked', 'preguntando'], ['queued', 'en cola'], ['evaded', 'evadido'], ['sym', 'síntoma'], ['nosym', 'sin síntoma']] }
+  : { sees: 'What Carmen sees', inside: 'What happens inside', next: 'Next turn ▶', reset: '↺ Restart', scale: 'GDS-15 scale', note: 'Sample conversation with a fictional patient. Leo only speaks Spanish (English glosses below each line). The questions are real variants from Leo\'s bank and the logic follows the orchestrator. The voice is your browser\'s; Leo uses Kokoro, locally.', legend: [['pending', 'pending'], ['asked', 'asking'], ['queued', 'queued'], ['evaded', 'evaded'], ['sym', 'symptom'], ['nosym', 'no symptom']] };
+---
+<div class="leo" data-leo data-lang={lang} data-t={JSON.stringify(t)}>
+  <div class="cols">
+    <section class="pane">
+      <h3>{L.sees}</h3>
+      <div class="chatbox" data-chat aria-live="polite"></div>
+    </section>
+    <section class="pane">
+      <h3>{L.inside}</h3>
+      <div class="trace" data-trace aria-live="polite"></div>
+      <div class="scale">
+        <div class="scale-h"><b>{L.scale}</b><span data-score></span></div>
+        <div class="grid15" data-grid></div>
+        <div class="legend">{L.legend.map(([k, v]) => <span><i class={`cell ${k}`}></i>{v}</span>)}</div>
+      </div>
+    </section>
+  </div>
+  <div class="ctl">
+    <button class="pill yellow" data-next>{L.next}</button>
+    <button class="pill" data-play>{t.play}</button>
+    <button class="pill" data-reset>{L.reset}</button>
+    <button class="pill" data-voice aria-pressed="false">{t.voiceOff}</button>
+  </div>
+  <p class="note">{L.note}</p>
+</div>
+
+<script>
+  import { initLeo } from '../../demos/leo/ui';
+  document.querySelectorAll<HTMLElement>('[data-leo]').forEach(initLeo);
+</script>
+
+<style>
+  .leo { display: flex; flex-direction: column; gap: 14px }
+  .cols { display: grid; grid-template-columns: 1fr 1.1fr; gap: 16px }
+  @media (max-width: 860px) { .cols { grid-template-columns: 1fr } }
+  .pane { border: 1.4px solid var(--soft); border-radius: 12px; background: var(--bg-white); padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0 }
+  .pane h3 { font: 700 11.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted) }
+  .chatbox { height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px; background: #eef0f8; border-radius: 10px; padding: 12px }
+  :root[data-theme="dark"] .chatbox { background: #1d1e27 }
+  @media (max-width: 860px) { .chatbox { height: 340px } }
+  .chatbox :global(.b) { max-width: 86%; padding: 9px 13px; border-radius: 14px; font-size: 15px; line-height: 1.45 }
+  .chatbox :global(.b small) { display: block; margin-top: 4px; font-size: 12.5px; opacity: .7; font-style: italic }
+  .chatbox :global(.b.leo) { background: #5b4fe0; color: #fff; border-bottom-left-radius: 4px; align-self: flex-start }
+  .chatbox :global(.b.user) { background: #fff; color: #1c1c28; border: 1px solid #d9dbe8; border-bottom-right-radius: 4px; align-self: flex-end }
+  .chatbox :global(.b.sys) { align-self: center; background: transparent; border: 1.4px dashed var(--muted); color: var(--muted); font: 400 12.5px var(--mono); text-align: center }
+  .chatbox :global(.typing-b) { padding: 6px 12px }
+  .chatbox :global(.typing i) { background: #fff }
+  .trace { height: 230px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px }
+  .trace :global(.hint) { color: var(--muted); font-size: 14px }
+  .trace :global(.turn) { font: 700 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border-top: 1px solid var(--soft); padding-top: 6px; margin-top: 4px }
+  .trace :global(.turn.end) { color: var(--ink) }
+  .trace :global(.tl) { display: grid; grid-template-columns: 128px 1fr; gap: 8px; align-items: start }
+  @media (max-width: 480px) { .trace :global(.tl) { grid-template-columns: 1fr; gap: 2px } }
+  .trace :global(.ag) { display: flex; flex-direction: column; border-left: 3px solid var(--c); padding-left: 7px }
+  .trace :global(.ag b) { font-size: 13px }
+  .trace :global(.ag small) { font: 400 10.5px var(--mono); color: var(--muted) }
+  .trace :global(.tl p) { color: var(--ink) }
+  .trace :global(.orquestador) { --c: #6b7280 }
+  .trace :global(.conversacion) { --c: #5b4fe0 }
+  .trace :global(.decisor) { --c: #0d9488 }
+  .trace :global(.formulador) { --c: #2563eb }
+  .trace :global(.evasion) { --c: #d97706 }
+  .trace :global(.analizador) { --c: #db2777 }
+  .scale { border-top: 1.4px solid var(--soft); padding-top: 10px; display: flex; flex-direction: column; gap: 8px }
+  .scale-h { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; flex-wrap: wrap }
+  .scale-h span { color: var(--muted) }
+  .grid15 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px }
+  .grid15 :global(.cell) { border-radius: 7px; padding: 5px 6px; font-size: 11px; line-height: 1.2; min-height: 44px; display: flex; flex-direction: column; gap: 2px; border: 1.4px solid transparent; transition: background .4s, border-color .4s }
+  .grid15 :global(.cell b) { font: 700 12px var(--mono) }
+  .grid15 :global(.cell span) { color: inherit; opacity: .85; overflow: hidden; text-overflow: ellipsis }
+  @media (max-width: 480px) { .grid15 :global(.cell span) { display: none } .grid15 :global(.cell) { min-height: 30px; align-items: center; justify-content: center } }
+  :global(.leo .cell.pending) { background: var(--bg-gray); color: var(--muted) }
+  :global(.leo .cell.asked) { background: var(--bg-white); border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent) }
+  :global(.leo .cell.queued) { background: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--ink) }
+  :global(.leo .cell.evaded) { background: repeating-linear-gradient(135deg, var(--bg-gray) 0 6px, var(--soft) 6px 12px); color: var(--muted) }
+  :global(.leo .cell.sym) { background: #fde2e2; color: #9b1c1c; border-color: #f3a3a3 }
+  :global(.leo .cell.nosym) { background: #dcfce7; color: #14532d; border-color: #9ae6b4 }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; color: var(--muted) }
+  .legend span { display: inline-flex; align-items: center; gap: 5px }
+  .legend i { width: 14px; height: 14px; border-radius: 4px; min-height: 0; padding: 0 }
+  .ctl { display: flex; flex-wrap: wrap; gap: 10px }
+  .ctl button:disabled { opacity: .45; cursor: not-allowed; transform: none }
+  .note { font-size: 13px; color: var(--muted) }
+</style>

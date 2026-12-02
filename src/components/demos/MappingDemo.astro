@@ -1,0 +1,197 @@
+---
+import type { Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const es = Astro.props.lang === 'es';
+const times = [
+  [es ? 'Descriptores (FPFH)' : 'Descriptors (FPFH)', 411.12],
+  ['ICP', 95.37],
+  [es ? 'Keypoints (ISS3D)' : 'Keypoints (ISS3D)', 59.85],
+  ['Matching + RANSAC', 16.85],
+  [es ? 'Resto (filtrado, normales…)' : 'Rest (filtering, normals…)', 679.12 - 411.12 - 95.37 - 59.85 - 16.85],
+] as const;
+const T = es
+  ? {
+      video: 'Ejecución real: el robot recorre la casa en Gazebo y el mapa 3D crece captura a captura (vídeo acelerado).',
+      tTitle: 'Dónde se va el tiempo de una captura', tLead: '8.201 puntos tras el filtrado y 806 keypoints. Total: 679 ms por captura (≈1,5 capturas por segundo). Datos del log del nodo.',
+      pTitle: 'El pipeline de registro',
+      steps: [
+        ['Preprocesado', 'Quita NaN y aplica VoxelGrid de 2 cm: de más de 300.000 puntos por captura a unos miles, sin perder la geometría.'],
+        ['Normales', 'Estima la orientación de la superficie en un radio de 8 cm y descarta los puntos con normales no válidas.'],
+        ['Keypoints', 'ISS3D por defecto (rápido, bueno en esquinas y bordes) o Harris3D (más lento y preciso). Se elige al arrancar el nodo.'],
+        ['Descriptores', 'FPFH por defecto (histograma de 33 valores) o PFH (125 valores, más caro). Es la etapa más lenta.'],
+        ['Matching + RANSAC', 'Correspondencias recíprocas y RANSAC para descartar emparejamientos falsos. Solo se permite giro en guiñada y movimiento en el plano, y se descartan saltos imposibles (más de 30 cm o 15°).'],
+        ['ICP', 'Parte de la estimación de RANSAC y ajusta la nube iterativamente hasta que encaja con la anterior, sin costuras en el mapa.'],
+      ],
+      iTitle: 'Pruébalo: ICP en 2D', iLead: 'Dos lecturas de la misma habitación desde posiciones distintas. Mueve el control de desalineación y pulsa «Alinear»: con poca desalineación ICP encaja las nubes; con mucha, se queda en un mínimo local. Por eso el proyecto usa RANSAC antes, para darle a ICP un buen punto de partida.',
+      mis: 'Desalineación inicial', run: '▶ Alinear con ICP', reset: '↺ Reiniciar', prev: 'Captura anterior', cur: 'Captura nueva', it: 'Iteración', err: 'Error RMS',
+      ok: 'Convergió: las dos capturas encajan.', bad: 'Se ha quedado en un mínimo local: hace falta una estimación inicial mejor (RANSAC).',
+      note: 'Datos sintéticos en 2D; el algoritmo (vecino más cercano + alineación óptima) es el mismo que usa ICP en 3D.',
+    }
+  : {
+      video: 'Real run: the robot drives around the house in Gazebo and the 3D map grows capture by capture (sped-up video).',
+      tTitle: 'Where the time of one capture goes', tLead: '8,201 points after filtering and 806 keypoints. Total: 679 ms per capture (≈1.5 captures per second). Figures from the node log.',
+      pTitle: 'The registration pipeline',
+      steps: [
+        ['Preprocessing', 'Drops NaNs and applies a 2 cm VoxelGrid: from 300,000+ points per capture down to a few thousand, keeping the geometry.'],
+        ['Normals', 'Estimates surface orientation within an 8 cm radius and discards points with invalid normals.'],
+        ['Keypoints', 'ISS3D by default (fast, good at corners and edges) or Harris3D (slower, more precise). Chosen when the node starts.'],
+        ['Descriptors', 'FPFH by default (33-value histogram) or PFH (125 values, more expensive). The slowest stage.'],
+        ['Matching + RANSAC', 'Reciprocal correspondences and RANSAC to discard false matches. Only yaw rotation and planar motion are allowed, and impossible jumps (over 30 cm or 15°) are discarded.'],
+        ['ICP', 'Starts from the RANSAC estimate and iteratively adjusts the cloud until it fits the previous one, with no seams in the map.'],
+      ],
+      iTitle: 'Try it: ICP in 2D', iLead: 'Two readings of the same room from different positions. Move the misalignment control and press "Align": with little misalignment ICP fits the clouds; with a lot, it gets stuck in a local minimum. That is why the project runs RANSAC first, to give ICP a good starting point.',
+      mis: 'Initial misalignment', run: '▶ Align with ICP', reset: '↺ Reset', prev: 'Previous capture', cur: 'New capture', it: 'Iteration', err: 'RMS error',
+      ok: 'Converged: both captures fit.', bad: 'Stuck in a local minimum: a better initial estimate is needed (RANSAC).',
+      note: 'Synthetic 2D data; the algorithm (nearest neighbour + optimal alignment) is the same one ICP uses in 3D.',
+    };
+const total = 679.12;
+---
+<div class="m3" data-mapping data-t={JSON.stringify({ it: T.it, err: T.err, ok: T.ok, bad: T.bad, dec: es ? ',' : '.' })}>
+  <figure class="vid">
+    <video controls muted playsinline preload="none" poster="/demos/mapping-3d/poster.webp" width="960" height="540">
+      <source src="/demos/mapping-3d/reconstruccion.mp4" type="video/mp4" />
+    </video>
+    <figcaption>{T.video}</figcaption>
+  </figure>
+
+  <div class="two">
+    <section class="card">
+      <h3>{T.tTitle}</h3>
+      <p class="small">{T.tLead}</p>
+      <div class="tbars">
+        {times.map(([n, v]) => (
+          <div class="tb" title={`${n}: ${v.toFixed(1)} ms`}>
+            <span class="nm">{n}</span>
+            <span class="tr"><span class="b" style={`width:${((v / times[0][1]) * 100).toFixed(1)}%`}></span></span>
+            <span class="val">{(es ? v.toFixed(1).replace('.', ',') : v.toFixed(1))} ms · {Math.round((v / total) * 100)} %</span>
+          </div>
+        ))}
+      </div>
+    </section>
+    <section class="card">
+      <h3>{T.pTitle}</h3>
+      <ol class="pipe">{T.steps.map(([h, d], i) => <li><span class="n">{i + 1}</span><div><b>{h}</b><p>{d}</p></div></li>)}</ol>
+    </section>
+  </div>
+
+  <section class="card">
+    <h3>{T.iTitle}</h3>
+    <p class="small">{T.iLead}</p>
+    <div class="icp">
+      <canvas aria-label={T.iTitle}></canvas>
+      <div class="ictl">
+        <label>{T.mis}: <b data-mis-val></b><input type="range" min="2" max="90" value="12" data-mis /></label>
+        <div class="btns"><button class="pill yellow" data-run>{T.run}</button><button class="pill" data-reset>{T.reset}</button></div>
+        <div class="stat" data-stat aria-live="polite"></div>
+        <div class="lg"><span><i style="background:var(--series-1)"></i>{T.prev}</span><span><i style="background:var(--series-2)"></i>{T.cur}</span></div>
+      </div>
+    </div>
+    <p class="small">{T.note}</p>
+  </section>
+</div>
+
+<script>
+  import { roomScan, transform, icpStep, type P } from '../../demos/mapping/icp';
+  document.querySelectorAll<HTMLElement>('[data-mapping]').forEach((root) => {
+    const t = JSON.parse(root.dataset.t!) as Record<string, string>;
+    const canvas = root.querySelector<HTMLCanvasElement>('.icp canvas')!;
+    const ctx = canvas.getContext('2d')!;
+    const mis = root.querySelector<HTMLInputElement>('[data-mis]')!;
+    const misVal = root.querySelector<HTMLElement>('[data-mis-val]')!;
+    const stat = root.querySelector<HTMLElement>('[data-stat]')!;
+    const runBtn = root.querySelector<HTMLButtonElement>('[data-run]')!;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const target = roomScan();
+    // la captura nueva ve una parte distinta de la habitación (solapamiento parcial) y con otro ruido
+    const partial = roomScan(0.2, 0.03, 31).filter(([x]) => x > 1.2);
+    let src: P[] = [];
+    let run = 0;
+    const css = (v: string) => getComputedStyle(root).getPropertyValue(v).trim();
+
+    function reset() {
+      run++;
+      const a = Number(mis.value);
+      misVal.textContent = `${a}°`;
+      src = transform(partial, (a * Math.PI) / 180, a * 0.025, -a * 0.018);
+      stat.textContent = '';
+      runBtn.disabled = false;
+      draw();
+    }
+    function draw() {
+      const W = canvas.parentElement!.clientWidth < 600 ? canvas.parentElement!.clientWidth : Math.min(560, canvas.parentElement!.clientWidth * 0.62);
+      const H = W * 0.7;
+      const dpr = devicePixelRatio || 1;
+      canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+      canvas.width = W * dpr; canvas.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = css('--bg-white'); ctx.fillRect(0, 0, W, H);
+      const sc = Math.min(W / 12, H / 9), ox = W / 2 - 4.5 * sc, oy = H / 2 + 3 * sc;
+      const dot = (pts: P[], color: string, r: number) => {
+        ctx.fillStyle = color;
+        for (const [x, y] of pts) { ctx.beginPath(); ctx.arc(ox + x * sc, oy - y * sc, r, 0, Math.PI * 2); ctx.fill(); }
+      };
+      dot(target, css('--series-1'), 2.6);
+      dot(src, css('--series-2'), 2.2);
+    }
+    async function align() {
+      const my = ++run;
+      runBtn.disabled = true;
+      let rms = 0, prev = Infinity;
+      for (let i = 1; i <= 40; i++) {
+        const r = icpStep(src, target);
+        src = r.next; rms = r.rms;
+        draw();
+        stat.innerHTML = `${t.it} ${i} · ${t.err}: <b>${rms.toFixed(3).replace('.', t.dec)}</b>`;
+        await new Promise((res) => setTimeout(res, reduce ? 0 : 110));
+        if (my !== run) return;
+        if (Math.abs(prev - rms) < 1e-4) break;
+        prev = rms;
+      }
+      // éxito = las dos capturas quedan donde deben (error real frente a la posición correcta conocida)
+      const realErr = src.reduce((acc, p, i) => acc + Math.hypot(p[0] - partial[i][0], p[1] - partial[i][1]), 0) / src.length;
+      const ok = realErr < 0.1;
+      stat.innerHTML += `<br><span class="${ok ? 'ok' : 'bad'}">${ok ? '✓ ' + t.ok : '✗ ' + t.bad}</span>`;
+    }
+    mis.addEventListener('input', reset);
+    runBtn.addEventListener('click', align);
+    root.querySelector('[data-reset]')!.addEventListener('click', reset);
+    new ResizeObserver(() => draw()).observe(canvas.parentElement!);
+    new MutationObserver(() => draw()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    reset();
+  });
+</script>
+
+<style>
+  .m3 { display: flex; flex-direction: column; gap: 18px }
+  .vid { border: 1.6px solid var(--line); border-radius: 12px; overflow: hidden; background: #000 }
+  .vid video { width: 100%; height: auto; display: block }
+  .vid figcaption { font-size: 13px; color: var(--muted); padding: 8px 14px; background: var(--card); border-top: 1.4px solid var(--soft) }
+  .two { display: grid; grid-template-columns: 1fr 1.2fr; gap: 18px }
+  @media (max-width: 900px) { .two { grid-template-columns: 1fr } }
+  .card { border: 1.4px solid var(--soft); border-radius: 12px; background: var(--bg-white); padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0 }
+  h3 { font-size: 17px; letter-spacing: -.01em }
+  .small { font-size: 13px; color: var(--muted) }
+  .tbars { display: flex; flex-direction: column; gap: 8px }
+  .tb { display: grid; grid-template-columns: 1fr; gap: 3px; font-size: 13.5px }
+  .tb .tr { height: 12px; background: var(--bg-gray); border-radius: 4px; overflow: hidden }
+  .tb .b { display: block; height: 100%; background: var(--series-1); border-radius: 0 4px 4px 0 }
+  .tb .val { font: 400 12px var(--mono); color: var(--muted) }
+  .pipe { list-style: none; display: flex; flex-direction: column; gap: 8px }
+  .pipe li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start }
+  .pipe .n { width: 26px; height: 26px; border-radius: 50%; border: 1.4px solid var(--line); background: var(--accent); color: #161616; display: grid; place-items: center; font: 700 12px var(--mono) }
+  .pipe b { font-size: 14.5px }
+  .pipe p { font-size: 13.5px; color: var(--muted) }
+  .icp { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap }
+  .icp canvas { border: 1.4px solid var(--soft); border-radius: 10px; display: block; max-width: 100% }
+  .ictl { display: flex; flex-direction: column; gap: 12px; flex: 1; min-width: 220px }
+  .ictl label { font-size: 14px; display: flex; flex-direction: column; gap: 6px }
+  .ictl input { width: 100%; accent-color: var(--series-2) }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap }
+  .btns button:disabled { opacity: .5 }
+  .stat { font: 400 13px var(--mono); min-height: 3.2em }
+  .stat :global(.ok) { color: var(--ok-ink); background: var(--ok-bg); padding: 1px 6px; border-radius: 4px; font-family: var(--sans) }
+  .stat :global(.bad) { color: #7f1d1d; background: #fee2e2; padding: 1px 6px; border-radius: 4px; font-family: var(--sans) }
+  .lg { display: flex; gap: 14px; font-size: 12.5px; color: var(--muted) }
+  .lg span { display: inline-flex; align-items: center; gap: 6px }
+  .lg i { width: 10px; height: 10px; border-radius: 50% }
+</style>

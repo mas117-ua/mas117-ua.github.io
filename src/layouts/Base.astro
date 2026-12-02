@@ -1,0 +1,62 @@
+---
+import '../styles/global.css';
+import Nav from '../components/Nav.astro';
+import Footer from '../components/Footer.astro';
+import { ui, type Lang } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+  title?: string;
+  description?: string;
+  /** Ruta equivalente en el otro idioma. */
+  altPath: string;
+  /** En la portada los enlaces del menú son anclas; en las demás páginas apuntan a la portada. */
+  isHome?: boolean;
+}
+const { lang, title, description, altPath, isHome = false } = Astro.props;
+const t = ui[lang];
+const pageTitle = title ?? t.metaTitle;
+const desc = description ?? t.metaDesc;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const alt = new URL(altPath, Astro.site);
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={desc} />
+    <link rel="canonical" href={canonical} />
+    <link rel="alternate" hreflang={lang} href={canonical} />
+    <link rel="alternate" hreflang={lang === 'es' ? 'en' : 'es'} href={alt} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={desc} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+    <meta name="theme-color" content="#f6f3ec" />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <!-- Tema: claro por defecto; solo se pone oscuro si el visitante lo eligió antes. -->
+    <script is:inline>
+      try {
+        if (localStorage.getItem('theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <Nav lang={lang} altPath={altPath} isHome={isHome} />
+    <slot />
+    <Footer lang={lang} />
+    <button class="round totop" id="totop" aria-label={t.toTop}>↑</button>
+    <script>
+      import '../scripts/site';
+    </script>
+  </body>
+</html>

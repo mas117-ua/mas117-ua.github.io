@@ -1,0 +1,66 @@
+---
+/** Mencionalia está en producción: en lugar de simularla, se invita a probarla y se enseña el producto real. */
+import type { Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const es = Astro.props.lang === 'es';
+const T = es
+  ? {
+      title: 'Pruébalo con tu marca',
+      lead: 'Mencionalia está en producción. Escribe tu web y en unos minutos ves si ChatGPT y Gemini te recomiendan, en qué puesto y frente a qué competidores.',
+      cta: 'Ver mi visibilidad en mencionalia.es ↗',
+      caption: 'Panel de resumen de Mencionalia (datos de ejemplo, tal como aparece en la web).',
+      how: 'Cómo funciona',
+      steps: [
+        ['Analiza tu web', 'Detecta qué vendes, a quién y contra quién compites, y prepara las preguntas que hacen tus clientes.'],
+        ['Pregunta a la IA cada semana', 'Hace esas preguntas a cada asistente y registra quién aparece, en qué puesto y con qué fuentes.'],
+        ['Te dice qué hacer', 'Una lista priorizada: qué publicar, dónde conseguir menciones y qué arreglar para que la IA lea tu web.'],
+      ],
+    }
+  : {
+      title: 'Try it with your brand',
+      lead: 'Mencionalia is in production. Enter your website and within minutes you see whether ChatGPT and Gemini recommend you, at what rank and against which competitors.',
+      cta: 'Check my visibility at mencionalia.es ↗',
+      caption: 'Mencionalia summary dashboard (sample data, as shown on the website; the product is in Spanish).',
+      how: 'How it works',
+      steps: [
+        ['Analyses your website', 'Works out what you sell, to whom and who you compete with, and prepares the questions your customers ask.'],
+        ['Asks the AI every week', 'Puts those questions to each assistant and records who shows up, at what rank and with which sources.'],
+        ['Tells you what to do', 'A prioritised list: what to publish, where to get mentioned and what to fix so AI can read your site.'],
+      ],
+    };
+---
+<div class="menc">
+  <div class="cta">
+    <div>
+      <h3>{T.title}</h3>
+      <p>{T.lead}</p>
+    </div>
+    <a class="pill yellow big" href="https://mencionalia.es" target="_blank" rel="noopener">{T.cta}</a>
+  </div>
+  <figure>
+    <img src="/demos/mencionalia/panel.webp" alt={T.caption} width="1400" height="699" loading="lazy" />
+    <figcaption>{T.caption}</figcaption>
+  </figure>
+  <div class="how">
+    <h4>{T.how}</h4>
+    <ol>{T.steps.map(([h, d], i) => <li><span class="n">0{i + 1}</span><b>{h}</b><span>{d}</span></li>)}</ol>
+  </div>
+</div>
+
+<style>
+  .menc { display: flex; flex-direction: column; gap: 18px }
+  .cta { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap }
+  .cta h3 { font-size: 24px; letter-spacing: -.02em }
+  .cta p { color: var(--muted); max-width: 560px; margin-top: 4px }
+  .big { font-size: 16px; padding: 12px 20px }
+  figure { border: 1.6px solid var(--line); border-radius: 12px; overflow: hidden; background: #f6f6f4 }
+  figure img { width: 100%; height: auto }
+  figcaption { font-size: 13px; color: var(--muted); padding: 8px 14px; border-top: 1.4px solid var(--soft); background: var(--card) }
+  .how h4 { font: 700 11.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px }
+  ol { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px }
+  @media (max-width: 760px) { ol { grid-template-columns: 1fr } }
+  li { border: 1.4px solid var(--soft); border-radius: 12px; padding: 14px 16px; background: var(--bg-white); display: flex; flex-direction: column; gap: 4px }
+  li .n { font: 700 12px var(--mono); color: var(--muted) }
+  li b { font-size: 16.5px }
+  li span:last-child { font-size: 14px; color: var(--muted) }
+</style>

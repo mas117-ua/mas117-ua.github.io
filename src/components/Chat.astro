@@ -1,0 +1,117 @@
+---
+/**
+ * Lanzador del chat (hero) + overlay del chat.
+ * Los datos que necesita el motor del chat se pasan como JSON para que el script
+ * del cliente no tenga que duplicarlos.
+ */
+import ChipIcon from './ChipIcon.astro';
+import { ui, tr, projectPath, GITHUB, type Lang } from '../i18n/ui';
+import { CHIPS, INTENTS, DEFLECT, GENERIC_TOPICS } from '../data/chat';
+import { PROJECTS } from '../data/projects';
+import { EXPERIENCE } from '../data/experience';
+import { STACK, TECH, ALSO_USED } from '../data/stack';
+import { NAME, EMAIL_PARTS, LINKEDIN } from '../data/profile';
+import AnimAvatar from './AnimAvatar.astro';
+import { memojiSrc, memojiTypingSrc, INITIALS } from '../lib/assets';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = ui[lang];
+
+const chatData = {
+  lang,
+  name: NAME,
+  emailParts: EMAIL_PARTS,
+  linkedin: LINKEDIN,
+  github: GITHUB,
+  avatar: memojiSrc,
+  avatarTyping: memojiTypingSrc,
+  initials: INITIALS,
+  endpoint: import.meta.env.PUBLIC_CHAT_ENDPOINT ?? '',
+  t: {
+    demoReal: t.demoReal,
+    demoSim: t.demoSim,
+    demoLive: t.demoLive,
+    demoData: t.demoData,
+    tryDemo: t.tryDemo,
+    privateCode: t.privateCode,
+    open: lang === 'es' ? 'Abrir demo →' : 'Open demo →',
+    tellMe: lang === 'es' ? 'Háblame de ' : 'Tell me about ',
+    location: lang === 'es' ? '📍 Alicante, España · Ingeniero de software' : '📍 Alicante, Spain · Software engineer',
+    bio: lang === 'es'
+      ? 'Me gusta construir software que la gente use de verdad, sobre todo con IA aplicada.'
+      : 'I like building software people actually use, especially with applied AI.',
+    contactSub: lang === 'es' ? 'Alicante, España · respondo en español, inglés o rumano' : 'Alicante, Spain · I reply in Spanish, English or Romanian',
+    llmTag: lang === 'es' ? 'respuesta generada por IA' : 'AI-generated answer',
+  },
+  projects: PROJECTS.map((p) => ({
+    slug: p.slug,
+    title: p.title,
+    cat: tr(p.cat, lang),
+    emoji: p.emoji,
+    bg: p.bg,
+    kind: p.kind,
+    summary: tr(p.summary, lang),
+    tags: p.tags,
+    repo: p.repo ?? null,
+    live: p.live ?? null,
+    url: projectPath(p.slug, lang),
+    keywords: p.keywords,
+  })),
+  xp: EXPERIENCE.map((x) => ({ when: tr(x.when, lang), role: tr(x.role, lang), company: x.company, lead: tr(x.lead, lang) })),
+  stack: [
+    ...STACK.map((g) => ({ label: tr(g.label, lang), items: g.items.map((k) => TECH[k]) })),
+    { label: tr(ALSO_USED.label, lang), items: ALSO_USED.items.map((k) => TECH[k]) },
+  ],
+  intents: INTENTS.map((i) => ({ k: i.k, md: i.md[lang], card: i.card ?? null })),
+  deflect: DEFLECT[lang],
+  genericTopics: GENERIC_TOPICS,
+};
+---
+<header class="hero grid-bg">
+  <p class="hello">{t.hello} <span class="wave-hand" aria-hidden="true">👋</span></p>
+  <h1>{t.heroTitle[0]} <span class="hl">{t.heroTitle[1]}</span> {t.heroTitle[2]}</h1>
+  <p class="tagline">{t.heroTag}</p>
+  <div class:list={['avatar', { 'has-img': memojiSrc }]}>
+    {memojiSrc ? <AnimAvatar size={176} alt={NAME} /> : <span aria-hidden="true">{INITIALS}</span>}
+  </div>
+  <form class="ask" id="heroAsk" autocomplete="off">
+    <label class="sr-only" for="heroInput">{t.askLabel}</label>
+    <input id="heroInput" name="q" placeholder={t.askPlaceholder} maxlength="400" />
+    <button class="send" aria-label={t.send}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </form>
+  <div class="chips">
+    {CHIPS.map((c) => <button class="chip" data-ask={c.q[lang]}><ChipIcon name={c.icon} />{c.label[lang]}</button>)}
+  </div>
+  <a class="scrollhint" href="#about"><span>{t.scrollHint}</span><span aria-hidden="true">↓</span></a>
+</header>
+
+<div id="chat" role="dialog" aria-modal="true" aria-labelledby="chatTitle">
+  <div class="chat-head">
+    <div class="who">
+      <div class:list={['mini-av', { 'has-img': memojiSrc }]}>{memojiSrc ? <AnimAvatar size={38} /> : INITIALS}</div>
+      <div><b id="chatTitle">{t.chatTitle}</b><small>{t.chatSub}</small></div>
+    </div>
+    <button class="pill" id="closeChat">✕ <span>{t.chatClose}</span></button>
+  </div>
+  <div class="msgs" id="msgs" aria-live="polite"><div class="msgs-inner" id="msgsInner"></div></div>
+  <div class="chat-foot">
+    <div class="inner">
+      <button class="togglechips" id="toggleChips" data-hide={t.hideChips} data-show={t.showChips}>{t.hideChips}</button>
+      <div class="chips" id="chatChips">
+        {CHIPS.map((c) => <button class="chip" data-ask={c.q[lang]}><ChipIcon name={c.icon} />{c.label[lang]}</button>)}
+      </div>
+      <form class="ask" id="chatAsk" autocomplete="off">
+        <label class="sr-only" for="chatInput">{t.askLabel}</label>
+        <input id="chatInput" name="q" placeholder={t.chatPlaceholder} maxlength="400" />
+        <button class="send" aria-label={t.send}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+      </form>
+      <span class="disclaimer">{t.disclaimer}</span>
+    </div>
+  </div>
+</div>
+
+<script type="application/json" id="chat-data" set:html={JSON.stringify(chatData).replace(/</g, '\\u003c')} />
+<script>
+  import '../scripts/chat';
+</script>

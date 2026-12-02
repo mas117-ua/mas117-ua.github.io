@@ -1,0 +1,161 @@
+---
+/**
+ * Demo de VoiceInvoice: nota de voz → JSON de Gemini (mismo esquema que backend/services/gemini_service.py)
+ * → factura con base, IVA y total. Datos de ejemplo; los cálculos se hacen aquí igual que en el backend.
+ */
+import type { Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const es = Astro.props.lang === 'es';
+
+const transcript = 'Factura para Laura Gómez. Cambio del grifo de la cocina: dos horas de mano de obra a treinta y cinco la hora, el grifo nuevo cuarenta y cinco euros y quince de desplazamiento.';
+const json = {
+  titulo_factura: 'Cambio de grifo de cocina',
+  nombre_cliente: 'Laura Gómez',
+  nif_cliente: null,
+  direccion_cliente: null,
+  telefono_cliente: null,
+  items: [
+    { descripcion: 'Mano de obra', cantidad: 2, precio_unitario: 35, tipo_iva: 21, tipo_concepto: 'mano_de_obra' },
+    { descripcion: 'Grifo de cocina', cantidad: 1, precio_unitario: 45, tipo_iva: 21, tipo_concepto: 'material' },
+    { descripcion: 'Desplazamiento', cantidad: 1, precio_unitario: 15, tipo_iva: 21, tipo_concepto: 'desplazamiento' },
+  ],
+  notas: null,
+};
+const T = es
+  ? {
+      s1: '1 · Nota de voz', s2: '2 · Gemini escucha y estructura', s3: '3 · Factura en PDF',
+      s2sub: 'gemini-2.5-flash · audio nativo · modo JSON · T=0,1', play: '▶ Reproducir el flujo', again: '↺ Otra vez',
+      said: 'Lo que dice el fontanero (ejemplo):', invoice: 'FACTURA', client: 'Cliente', concept: 'Concepto', qty: 'Cant.', price: 'Precio', amount: 'Importe',
+      base: 'Base imponible', vat: 'IVA 21 %', total: 'Total', issuer: 'Fontanería Manolo · NIF y dirección del emisor', legal: 'Número de serie correlativo · fecha · datos fiscales del emisor',
+      note: 'Datos de ejemplo. En la app real, el audio va del móvil (Flutter) al backend (FastAPI), Gemini devuelve este JSON y ReportLab genera el PDF, que se guarda en Supabase.',
+    }
+  : {
+      s1: '1 · Voice note', s2: '2 · Gemini listens and structures', s3: '3 · PDF invoice',
+      s2sub: 'gemini-2.5-flash · native audio · JSON mode · T=0.1', play: '▶ Play the flow', again: '↺ Again',
+      said: 'What the plumber says (sample, in Spanish):', invoice: 'INVOICE', client: 'Client', concept: 'Item', qty: 'Qty', price: 'Price', amount: 'Amount',
+      base: 'Taxable base', vat: 'VAT 21%', total: 'Total', issuer: "Manolo's Plumbing · issuer tax ID and address", legal: 'Sequential invoice number · date · issuer tax details',
+      note: 'Sample data. In the real app, the audio goes from the phone (Flutter) to the backend (FastAPI), Gemini returns this JSON and ReportLab generates the PDF, which is stored in Supabase.',
+    };
+const money = (n: number) => (es ? n.toFixed(2).replace('.', ',') + ' €' : '€' + n.toFixed(2));
+const lines = json.items.map((i) => ({ ...i, amount: i.cantidad * i.precio_unitario }));
+const base = lines.reduce((a, l) => a + l.amount, 0);
+const vat = Math.round(base * 0.21 * 100) / 100;
+---
+<div class="vi" data-vi>
+  <div class="steps">
+    <section class="st" data-st="1">
+      <h4>{T.s1}</h4>
+      <div class="voice">
+        <button class="mic" data-play aria-label={T.play}>🎙️</button>
+        <div class="wave" aria-hidden="true">{Array.from({ length: 36 }, (_, i) => <i style={`--d:${((i * 37) % 11) / 10}s;--h:${8 + ((i * 53) % 26)}px`}></i>)}</div>
+      </div>
+      <p class="said"><small>{T.said}</small><span data-transcript data-full={transcript}></span></p>
+    </section>
+    <section class="st" data-st="2">
+      <h4>{T.s2}</h4>
+      <small class="sub">{T.s2sub}</small>
+      <pre data-json data-full={JSON.stringify(json, null, 2)}></pre>
+    </section>
+    <section class="st" data-st="3">
+      <h4>{T.s3}</h4>
+      <div class="paper" data-paper>
+        <div class="ph"><b>{T.invoice} 2026-014</b><span>02/12/2026</span></div>
+        <div class="who"><span>{T.issuer}</span><span>{T.client}: <b>{json.nombre_cliente}</b></span></div>
+        <table>
+          <thead><tr><th>{T.concept}</th><th>{T.qty}</th><th>{T.price}</th><th>{T.amount}</th></tr></thead>
+          <tbody>{lines.map((l) => <tr><td>{l.descripcion}</td><td>{l.cantidad}</td><td>{money(l.precio_unitario)}</td><td>{money(l.amount)}</td></tr>)}</tbody>
+        </table>
+        <div class="tot"><span>{T.base}</span><span>{money(base)}</span></div>
+        <div class="tot"><span>{T.vat}</span><span>{money(vat)}</span></div>
+        <div class="tot grand"><span>{T.total}</span><span>{money(base + vat)}</span></div>
+        <p class="legal">{T.legal}</p>
+      </div>
+    </section>
+  </div>
+  <div class="ctl"><button class="pill yellow" data-run data-again={T.again}>{T.play}</button></div>
+  <p class="note">{T.note}</p>
+</div>
+
+<script>
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  document.querySelectorAll<HTMLElement>('[data-vi]').forEach((root) => {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const tr = root.querySelector<HTMLElement>('[data-transcript]')!;
+    const pre = root.querySelector<HTMLElement>('[data-json]')!;
+    const paper = root.querySelector<HTMLElement>('[data-paper]')!;
+    const btn = root.querySelector<HTMLButtonElement>('[data-run]')!;
+    const steps = [...root.querySelectorAll<HTMLElement>('[data-st]')];
+    let run = 0;
+
+    async function type(el: HTMLElement, text: string, chunk: number, ms: number, my: number) {
+      if (reduce) { el.textContent = text; return; }
+      for (let i = 0; i <= text.length; i += chunk) {
+        if (my !== run) return;
+        el.textContent = text.slice(0, i);
+        await sleep(ms);
+      }
+      el.textContent = text;
+    }
+
+    async function play() {
+      const my = ++run;
+      btn.disabled = true;
+      tr.textContent = '';
+      pre.textContent = '';
+      paper.classList.remove('show');
+      steps.forEach((s) => s.classList.remove('on', 'done'));
+      steps[0].classList.add('on');
+      root.classList.add('recording');
+      await type(tr, tr.dataset.full!, 2, 28, my);
+      root.classList.remove('recording');
+      if (my !== run) return;
+      steps[0].classList.replace('on', 'done');
+      steps[1].classList.add('on');
+      await sleep(reduce ? 0 : 500);
+      await type(pre, pre.dataset.full!, 6, 14, my);
+      if (my !== run) return;
+      steps[1].classList.replace('on', 'done');
+      steps[2].classList.add('on');
+      await sleep(reduce ? 0 : 400);
+      paper.classList.add('show');
+      steps[2].classList.replace('on', 'done');
+      btn.disabled = false;
+      btn.textContent = btn.dataset.again!;
+    }
+    btn.addEventListener('click', play);
+    root.querySelector('[data-play]')!.addEventListener('click', play);
+  });
+</script>
+
+<style>
+  .vi { display: flex; flex-direction: column; gap: 14px }
+  .steps { display: grid; grid-template-columns: 1fr 1.1fr 1.15fr; gap: 12px; align-items: stretch }
+  @media (max-width: 900px) { .steps { grid-template-columns: 1fr } }
+  .st { border: 1.4px solid var(--soft); border-radius: 12px; background: var(--bg-white); padding: 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; transition: border-color .3s, box-shadow .3s }
+  .st:global(.on) { border-color: var(--line); box-shadow: var(--shadow-sm) }
+  .st h4 { font: 700 11.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted) }
+  .st:global(.done) h4 { color: var(--ink) }
+  .sub { font: 400 11px var(--mono); color: var(--muted) }
+  .voice { display: flex; align-items: center; gap: 12px }
+  .mic { width: 52px; height: 52px; border-radius: 50%; border: 1.6px solid var(--line); background: var(--accent); font-size: 22px; flex: none; box-shadow: var(--shadow-sm) }
+  .wave { display: flex; align-items: center; gap: 3px; height: 44px; flex: 1; min-width: 0; overflow: hidden }
+  .wave i { width: 4px; height: 6px; border-radius: 2px; background: #7dd3fc; flex: none }
+  :global(.vi.recording) .wave i { animation: viw .9s ease-in-out infinite; animation-delay: var(--d) }
+  @keyframes viw { 0%, 100% { height: 6px } 50% { height: var(--h) } }
+  .said { font-size: 14.5px; min-height: 90px }
+  .said small { display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px }
+  pre { background: #111214; color: #d6f5e3; border-radius: 8px; padding: 10px 12px; font: 400 11.5px/1.45 var(--mono); height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-word }
+  .paper { background: #fbfaf7; color: #161616; border-radius: 8px; padding: 14px; font-size: 13px; opacity: .25; transform: translateY(6px); transition: opacity .5s, transform .5s; border: 1px solid #e4e0d6 }
+  .paper:global(.show) { opacity: 1; transform: none }
+  .ph { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 8px }
+  .who { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #57544e; margin-bottom: 8px }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 8px }
+  th { text-align: left; font-weight: 600; color: #57544e; border-bottom: 1px solid #cfcac0; padding: 4px 2px }
+  td { border-bottom: 1px dashed #e0dbd0; padding: 4px 2px }
+  th:not(:first-child), td:not(:first-child) { text-align: right }
+  .tot { display: flex; justify-content: space-between; padding: 2px 0; color: #57544e }
+  .tot.grand { font-weight: 700; color: #161616; border-top: 1px solid #cfcac0; margin-top: 4px; padding-top: 6px; font-size: 14px }
+  .legal { font-size: 11px; color: #8a867e; margin-top: 8px }
+  .ctl button:disabled { opacity: .5; cursor: progress }
+  .note { font-size: 13px; color: var(--muted) }
+</style>

@@ -1,0 +1,65 @@
+---
+import type { Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const es = Astro.props.lang === 'es';
+const t = es ? { ctcKo: '🌡️ CTC: temperatura crítica', ctcOk: '☀️ CTC: temperatura OK' } : { ctcKo: '🌡️ CTC: critical temperature', ctcOk: '☀️ CTC: temperature OK' };
+const L = es
+  ? {
+      map: 'Ciudad 20 × 20', kafka: 'Mensajes en Kafka', client: '+ Cliente', sensor: '🚧 Sensor: obstáculo', decrypt: 'Ver taxi_updates descifrados',
+      legend: [['#2563eb', 'Localización (A, B, C)'], ['#facc15', 'Cliente esperando'], ['#16a34a', 'Taxi en marcha'], ['#dc2626', 'Taxi parado'], ['#64748b', 'Taxi libre']],
+      note: 'Simulación simplificada en un solo proceso. El mapa, las localizaciones, el movimiento (move_towards de EC_DE.py) y los topics son los del proyecto. En el sistema real cada pieza es un proceso distinto, las posiciones viajan cifradas con AES-GCM y un token por taxi, y el registro va por sockets SSL/TLS.',
+    }
+  : {
+      map: '20 × 20 city', kafka: 'Kafka messages', client: '+ Customer', sensor: '🚧 Sensor: obstacle', decrypt: 'Show decrypted taxi_updates',
+      legend: [['#2563eb', 'Location (A, B, C)'], ['#facc15', 'Customer waiting'], ['#16a34a', 'Taxi moving'], ['#dc2626', 'Taxi stopped'], ['#64748b', 'Taxi free']],
+      note: 'Simplified single-process simulation. The map, locations, movement (move_towards from EC_DE.py) and topics are the project\'s own. In the real system each piece is a separate process, positions travel encrypted with AES-GCM and a per-taxi token, and registration goes over SSL/TLS sockets.',
+    };
+---
+<div class="ec" data-easycab data-t={JSON.stringify(t)}>
+  <div class="ctl">
+    <button class="pill yellow" data-client>{L.client}</button>
+    <button class="pill" data-sensor>{L.sensor}</button>
+    <button class="pill" data-ctc aria-pressed="false">{t.ctcKo}</button>
+  </div>
+  <div class="cols">
+    <section>
+      <h3>{L.map}</h3>
+      <div class="board"><canvas aria-label={L.map}></canvas></div>
+      <div class="legend">{L.legend.map(([c, l]) => <span><i style={`background:${c}`}></i>{l}</span>)}</div>
+    </section>
+    <section>
+      <div class="kh"><h3>{L.kafka}</h3><label><input type="checkbox" data-decrypt /> {L.decrypt}</label></div>
+      <div class="log" data-log aria-live="off"></div>
+    </section>
+  </div>
+  <p class="note">{L.note}</p>
+</div>
+
+<script>
+  import { initEasyCab } from '../../demos/easycab/sim';
+  document.querySelectorAll<HTMLElement>('[data-easycab]').forEach(initEasyCab);
+</script>
+
+<style>
+  .ec { display: flex; flex-direction: column; gap: 14px }
+  .ctl { display: flex; flex-wrap: wrap; gap: 10px }
+  .ctl button[aria-pressed="true"] { background: #fee2e2; color: #7f1d1d }
+  .cols { display: grid; grid-template-columns: minmax(0, 540px) 1fr; gap: 16px }
+  @media (max-width: 900px) { .cols { grid-template-columns: 1fr } }
+  section { border: 1.4px solid var(--soft); border-radius: 12px; background: var(--bg-white); padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0 }
+  h3 { font: 700 11.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted) }
+  .board { display: flex; justify-content: center }
+  canvas { display: block; border-radius: 6px }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--muted) }
+  .legend span { display: inline-flex; align-items: center; gap: 6px }
+  .legend i { width: 12px; height: 12px; border-radius: 3px }
+  .kh { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap }
+  .kh label { font-size: 12.5px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; cursor: pointer }
+  .log { height: 470px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; font-size: 12px }
+  @media (max-width: 900px) { .log { height: 260px } }
+  .log :global(.msg) { display: grid; grid-template-columns: 128px 1fr; gap: 8px; align-items: start; padding: 4px 0; border-bottom: 1px solid var(--soft); animation: fadein .3s ease both }
+  .log :global(.tp) { font: 700 10.5px var(--mono); color: var(--c); border: 1.4px solid var(--c); border-radius: 6px; padding: 1px 6px; justify-self: start; white-space: nowrap }
+  .log :global(code) { font: 400 11.5px var(--mono); color: var(--ink); overflow-wrap: anywhere }
+  @media (max-width: 480px) { .log :global(.msg) { grid-template-columns: 1fr; gap: 2px } }
+  .note { font-size: 13px; color: var(--muted) }
+</style>

@@ -1,0 +1,190 @@
+---
+/**
+ * Detalles del TFG de Leo (arquitectura, resultados, evaluación y limitaciones).
+ * Cifras tomadas de la memoria (capítulos de resumen y resultados del repo leo-gds).
+ */
+import type { Lang } from '../../i18n/ui';
+interface Props { lang: Lang }
+const es = Astro.props.lang === 'es';
+
+const stats = es
+  ? [
+      ['6,4 → 9,6', 'calidad conversacional (juez, 0–10) al separar la charla y el análisis en dos modelos'],
+      ['54,3 % → 92,9 %', 'recall del analizador al pasar de 7B a 14B'],
+      ['0,507 → 0,800', 'F1 del analizador (7B → 14B)'],
+      ['16 → 2', 'falsos negativos: el error más grave en un cribado'],
+      ['0,90–1,00', 'recall end-to-end en tres personas que el sistema no había visto'],
+      ['14 = 14', 'puntuación exacta en el caso grave de referencia (MAE 0)'],
+    ]
+  : [
+      ['6.4 → 9.6', 'conversational quality (judge, 0–10) after splitting chat and analysis into two models'],
+      ['54.3% → 92.9%', 'analyzer recall when moving from 7B to 14B'],
+      ['0.507 → 0.800', 'analyzer F1 (7B → 14B)'],
+      ['16 → 2', 'false negatives: the worst error in a screening tool'],
+      ['0.90–1.00', 'end-to-end recall on three personas the system had never seen'],
+      ['14 = 14', 'exact score on the severe reference case (MAE 0)'],
+    ];
+
+const T = es
+  ? {
+      archEyebrow: 'Arquitectura', archTitle: 'Cinco agentes, dos modelos, todo en local',
+      archLead: 'El agente que conversa no sabe que existe el cuestionario. Otros agentes deciden cuándo colar una pregunta indirecta, la formulan y, más tarde, un analizador silencioso la puntúa.',
+      user: 'Persona mayor', userSub: 'voz manos libres (Whisper + Kokoro) · texto · web del paciente',
+      orch: 'Orquestador', orchSub: 'cuándo preguntar (cada 2 turnos) · qué ítem (en anchura) · cola de respuestas',
+      gemma: 'gemma 3 4B · durante la charla', qwen: 'qwen2.5 14B · T=0 · en lote, cuando nadie espera',
+      agents: [['Conversación', 'charla empática; no conoce el GDS-15'], ['Decisor', '¿buen momento? ¿qué variante?'], ['Formulador', 'teje la pregunta indirecta'], ['Evasión', '¿responde o esquiva?']],
+      analyzer: ['Analizador', 'SÍ / NO / evasión + confianza + literal'],
+      store: 'SQLite', storeSub: 'sesiones y evaluaciones: la escala se retoma entre días',
+      doctor: 'Panel del médico', doctorSub: 'puntuación, riesgo y confianza por ítem',
+      local: '100 % local con Ollama · ningún dato sale del equipo',
+      why: 'Por qué en diferido: los dos modelos no caben a la vez en una GPU de 8 GB. Si el analizador puntuase en cada turno, Ollama tendría que cambiar de modelo cada vez y la conversación se volvería lenta. Así, el modelo caro trabaja en las pausas largas.',
+      resEyebrow: 'Resultados', resTitle: 'Lo que midió el TFG',
+      evalEyebrow: 'Cómo se evaluó', evalTitle: 'Sin pacientes reales, pero reproducible',
+      evalPts: [
+        '<b>Pacientes sintéticos:</b> un modelo externo (Gemini) interpreta a personas mayores con perfiles clínicos distintos y conversa con el Leo real.',
+        '<b>Dos modos:</b> offline, con 135 casos (9 personas × 15 ítems), y end-to-end, con conversaciones completas, tres de ellas con personas no vistas durante el desarrollo.',
+        '<b>Exactitud separada del juicio:</b> la precisión del cribado se calcula de forma determinista (F1, recall, MAE de la puntuación). Un juez automático con autoconsistencia valora solo lo subjetivo: empatía, naturalidad y respeto de los límites.',
+      ],
+      limEyebrow: 'Limitaciones', limTitle: 'Lo que no funciona tan bien',
+      limPts: [
+        '<b>Sobredetección en cuadros leves:</b> una de las personas acumuló 7 falsos positivos (por ejemplo, no sale de casa por artrosis y el analizador lo cuenta como desánimo). Es el error menos peligroso, porque acaba en una revisión profesional.',
+        '<b>Integrar las preguntas con naturalidad</b> es lo que peor puntúa el juez con las personas más escuetas u hostiles (medias de 4–6), porque no hay material biográfico al que engancharse.',
+        '<b>Es una prueba de concepto:</b> la muestra es pequeña y falta la validación clínica con pacientes reales, que queda como trabajo futuro. Leo hace un cribado; no diagnostica.',
+      ],
+      shotsEyebrow: 'Interfaces', patient: 'Lo que ve el paciente: solo una conversación, por voz o escribiendo.', doctor2: 'Lo que ve el médico: puntuación, nivel de riesgo y confianza de la IA por ítem (paciente sintético).',
+    }
+  : {
+      archEyebrow: 'Architecture', archTitle: 'Five agents, two models, all local',
+      archLead: 'The agent that chats does not know the questionnaire exists. Other agents decide when to slip in an indirect question and phrase it, and later a silent analyzer scores it.',
+      user: 'Older adult', userSub: 'hands-free voice (Whisper + Kokoro) · text · patient web app',
+      orch: 'Orchestrator', orchSub: 'when to ask (every 2 turns) · which item (breadth-first) · answer queue',
+      gemma: 'gemma 3 4B · during the chat', qwen: 'qwen2.5 14B · T=0 · in batch, when nobody is waiting',
+      agents: [['Conversation', 'empathetic chat; unaware of the GDS-15'], ['Decider', 'good moment? which variant?'], ['Formulator', 'weaves the indirect question'], ['Evasion', 'answer or dodge?']],
+      analyzer: ['Analyzer', 'YES / NO / evasion + confidence + literal'],
+      store: 'SQLite', storeSub: 'sessions and evaluations: the scale resumes across days',
+      doctor: "Doctor's dashboard", doctorSub: 'score, risk and per-item confidence',
+      local: '100% local with Ollama · no data leaves the machine',
+      why: 'Why deferred: both models do not fit in an 8 GB GPU at the same time. If the analyzer scored every turn, Ollama would swap models each time and the chat would slow down. Instead, the expensive model works during long pauses.',
+      resEyebrow: 'Results', resTitle: 'What the thesis measured',
+      evalEyebrow: 'How it was evaluated', evalTitle: 'No real patients, but reproducible',
+      evalPts: [
+        '<b>Synthetic patients:</b> an external model (Gemini) role-plays older adults with different clinical profiles and talks to the real Leo.',
+        '<b>Two modes:</b> offline, with 135 cases (9 personas × 15 items), and end-to-end, with full conversations, three of them with personas unseen during development.',
+        '<b>Accuracy kept apart from judgement:</b> screening accuracy is computed deterministically (F1, recall, score MAE). An automatic judge with self-consistency rates only the subjective part: empathy, naturalness and respecting limits.',
+      ],
+      limEyebrow: 'Limitations', limTitle: 'What does not work so well',
+      limPts: [
+        '<b>Over-detection in mild cases:</b> one persona accumulated 7 false positives (e.g. she stays home because of arthritis and the analyzer counts it as low mood). It is the less dangerous error, since it ends in a professional review.',
+        '<b>Weaving the questions in naturally</b> is what the judge scores lowest with the terser or more hostile personas (averages of 4–6), because there is no biographical material to hook onto.',
+        '<b>It is a proof of concept:</b> the sample is small and clinical validation with real patients is still pending, as future work. Leo screens; it does not diagnose.',
+      ],
+      shotsEyebrow: 'Interfaces', patient: 'What the patient sees: just a conversation, by voice or typing.', doctor2: 'What the doctor sees: score, risk level and AI confidence per item (synthetic patient).',
+    };
+---
+<section class="s white">
+  <div class="wrap">
+    <div class="eyebrow">{T.archEyebrow}</div>
+    <h2 class="t">{T.archTitle}</h2>
+    <p class="lead">{T.archLead}</p>
+
+    <div class="arch" role="img" aria-label={T.archTitle}>
+      <div class="node user"><b>{T.user}</b><span>{T.userSub}</span></div>
+      <div class="arrow" aria-hidden="true">↕</div>
+      <div class="node orch"><b>{T.orch}</b><span>{T.orchSub}</span></div>
+      <div class="arrow" aria-hidden="true">↕</div>
+      <div class="models">
+        <div class="model gemma">
+          <div class="mh">{T.gemma}</div>
+          <div class="agents">{T.agents.map(([n, d]) => <div class="ag"><b>{n}</b><span>{d}</span></div>)}</div>
+        </div>
+        <div class="model qwen">
+          <div class="mh">{T.qwen}</div>
+          <div class="agents one"><div class="ag"><b>{T.analyzer[0]}</b><span>{T.analyzer[1]}</span></div></div>
+        </div>
+      </div>
+      <div class="arrow" aria-hidden="true">↓</div>
+      <div class="row2">
+        <div class="node"><b>{T.store}</b><span>{T.storeSub}</span></div>
+        <div class="arrow side" aria-hidden="true">→</div>
+        <div class="node doc"><b>{T.doctor}</b><span>{T.doctorSub}</span></div>
+      </div>
+      <div class="local">{T.local}</div>
+    </div>
+    <p class="why">{T.why}</p>
+  </div>
+</section>
+
+<section class="s gray">
+  <div class="wrap">
+    <div class="eyebrow">{T.resEyebrow}</div>
+    <h2 class="t">{T.resTitle}</h2>
+    <div class="stats">{stats.map(([n, d]) => <div class="stat"><b>{n}</b><span>{d}</span></div>)}</div>
+
+    <div class="two">
+      <div>
+        <div class="eyebrow">{T.evalEyebrow}</div>
+        <h3>{T.evalTitle}</h3>
+        <ul class="bul">{T.evalPts.map((p) => <li><span set:html={p} /></li>)}</ul>
+      </div>
+      <div>
+        <div class="eyebrow">{T.limEyebrow}</div>
+        <h3>{T.limTitle}</h3>
+        <ul class="bul">{T.limPts.map((p) => <li><span set:html={p} /></li>)}</ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="s white">
+  <div class="wrap">
+    <div class="eyebrow">{T.shotsEyebrow}</div>
+    <div class="shots">
+      <figure><img src="/demos/leo/interfaz-paciente.webp" alt={T.patient} width="900" height="866" loading="lazy" /><figcaption>{T.patient}</figcaption></figure>
+      <figure><img src="/demos/leo/panel-medico.webp" alt={T.doctor2} width="1400" height="964" loading="lazy" /><figcaption>{T.doctor2}</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<style>
+  .lead { font-size: 18px; color: var(--muted); max-width: 760px; margin: -18px 0 28px }
+  .arch { display: flex; flex-direction: column; align-items: stretch; gap: 8px; max-width: 860px }
+  .node { border: 1.6px solid var(--line); border-radius: 12px; background: var(--card); padding: 12px 16px; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 2px }
+  .node b { font-size: 16px }
+  .node span { font-size: 13.5px; color: var(--muted) }
+  .node.user { background: #eef0f8; color: #1c1c28 }
+  .node.user span { color: #565870 }
+  .node.orch { background: var(--accent); color: #161616 }
+  .node.orch span { color: #3d3a2a }
+  .node.doc { background: #dcfce7; color: #14532d }
+  .node.doc span { color: #2b6a43 }
+  .arrow { text-align: center; font-size: 20px; color: var(--muted); line-height: 1 }
+  .models { display: grid; grid-template-columns: 2.2fr 1fr; gap: 10px }
+  @media (max-width: 700px) { .models { grid-template-columns: 1fr } }
+  .model { border: 1.6px dashed var(--muted); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px }
+  .mh { font: 700 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted) }
+  .agents { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px }
+  .agents.one { grid-template-columns: 1fr }
+  .ag { border: 1.4px solid var(--line); border-radius: 10px; background: var(--card); padding: 8px 10px; display: flex; flex-direction: column }
+  .ag b { font-size: 14.5px }
+  .ag span { font-size: 12.5px; color: var(--muted) }
+  .qwen .ag { background: #fce7f3; color: #831843; border-color: #831843 }
+  .qwen .ag span { color: #9d3b6a }
+  .row2 { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center }
+  @media (max-width: 560px) { .row2 { grid-template-columns: 1fr } .arrow.side { transform: rotate(90deg) } }
+  .local { align-self: center; font: 700 11.5px var(--mono); letter-spacing: .06em; border: 1.4px solid var(--line); border-radius: 999px; padding: 4px 12px; margin-top: 6px; background: var(--bg-white) }
+  .why { margin-top: 22px; max-width: 760px; color: var(--muted); font-size: 15.5px; border-left: 3px solid var(--accent); padding-left: 14px }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 48px }
+  @media (max-width: 760px) { .stats { grid-template-columns: repeat(2, 1fr) } }
+  @media (max-width: 460px) { .stats { grid-template-columns: 1fr } }
+  .stat { border: 1.6px solid var(--line); border-radius: 12px; background: var(--card); padding: 14px 16px; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 4px }
+  .stat b { font-size: 24px; letter-spacing: -.02em; line-height: 1.15 }
+  .stat span { font-size: 13.5px; color: var(--muted) }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 40px }
+  @media (max-width: 860px) { .two { grid-template-columns: 1fr; gap: 26px } }
+  .two h3 { font-size: 22px; letter-spacing: -.02em; margin: 10px 0 14px }
+  .shots { display: grid; grid-template-columns: 1fr 1.5fr; gap: 18px; margin-top: 18px; align-items: start }
+  @media (max-width: 760px) { .shots { grid-template-columns: 1fr } }
+  figure { border: 1.6px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--card); box-shadow: var(--shadow-sm) }
+  figure img { width: 100%; height: auto }
+  figcaption { font-size: 13.5px; color: var(--muted); padding: 10px 14px; border-top: 1.4px solid var(--soft) }
+</style>

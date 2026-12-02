@@ -1,0 +1,81 @@
+---
+import Base from '../layouts/Base.astro';
+import { ui, tr, homePath, projectPath, kindLabel, kindNote, type Lang } from '../i18n/ui';
+import { PROJECTS, type Project } from '../data/projects';
+import { DEMOS } from './demos';
+import { EXTRAS } from './extras';
+
+interface Props { project: Project; lang: Lang }
+const { project: p, lang } = Astro.props;
+const t = ui[lang];
+const other = lang === 'es' ? 'en' : 'es';
+const others = PROJECTS.filter((x) => x.slug !== p.slug);
+const Demo = DEMOS[p.slug];
+const Extra = EXTRAS[p.slug];
+---
+<Base
+  lang={lang}
+  title={`${p.title} · Mihai`}
+  description={tr(p.summary, lang)}
+  altPath={projectPath(p.slug, other)}
+>
+  <main>
+    <header class="ph grid-bg">
+      <div class="wrap">
+        <a class="back" href={`${homePath(lang)}#projects`}>{t.back}</a>
+        <div class="meta">
+          <span>{tr(p.cat, lang)}{p.year && ` · ${p.year}`}</span>
+          <span class:list={['dk', p.kind]}>{kindLabel(p.kind, t)}</span>
+        </div>
+        <h1>{p.emoji} {p.title}</h1>
+        <p class="sub">{tr(p.tagline, lang)}. {tr(p.summary, lang)}</p>
+        <div class="btns">
+          {p.live && <a class="pill yellow" href={p.live} target="_blank" rel="noopener">{new URL(p.live).hostname} ↗</a>}
+          {p.repo && <a class:list={['pill', { yellow: !p.live }]} href={p.repo} target="_blank" rel="noopener">{t.viewCode}</a>}
+          {p.private && <span class="ghost">{t.privateCodeLong}</span>}
+        </div>
+      </div>
+    </header>
+
+    <section class="s white demo-sec" id="demo">
+      <div class="wrap">
+        <div class="eyebrow">{t.sections.demo}</div>
+        <div class="demo-frame">
+          <div class="demo-label">
+            <span class:list={['dk', p.kind]}>{kindLabel(p.kind, t)}</span>
+            <span>{kindNote(p.kind, t)}</span>
+          </div>
+          {Demo ? <Demo lang={lang} /> : <div class="demo-soon"><div><b aria-hidden="true">{p.emoji}</b>{t.demoSoon}</div></div>}
+        </div>
+      </div>
+    </section>
+
+    <section class="s gray">
+      <div class="wrap pgrid">
+        <div>
+          <div class="eyebrow">{t.sections.problem}</div>
+          <h2>{tr(p.tagline, lang)}</h2>
+          <p class="lead">{tr(p.problem, lang)}</p>
+        </div>
+        <div>
+          <div class="eyebrow">{t.sections.built}</div>
+          <h2>{lang === 'es' ? 'Cómo lo resolví' : 'How I solved it'}</h2>
+          <ul class="bul">{p.built[lang].map((b) => <li><span set:html={b} /></li>)}</ul>
+          <div class="tags">{p.tags.map((tag) => <span class="tag">{tag}</span>)}</div>
+        </div>
+      </div>
+    </section>
+
+    {Extra && <Extra lang={lang} />}
+
+    <section class="s white">
+      <div class="wrap">
+        <div class="eyebrow">{t.allProjects}</div>
+        <h2 class="t">{lang === 'es' ? 'Más demos' : 'More demos'}</h2>
+        <nav class="nextp" aria-label={t.allProjects}>
+          {others.map((x) => <a href={projectPath(x.slug, lang)}><span aria-hidden="true">{x.emoji}</span>{x.title}</a>)}
+        </nav>
+      </div>
+    </section>
+  </main>
+</Base>

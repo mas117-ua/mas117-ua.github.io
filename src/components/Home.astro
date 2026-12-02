@@ -1,0 +1,164 @@
+---
+import Chat from './Chat.astro';
+import TechIcon from './TechIcon.astro';
+import FeaturedPreview from './FeaturedPreview.astro';
+import { ui, tr, projectPath, GITHUB, kindLabel, type Lang } from '../i18n/ui';
+import { ABOUT, EDUCATION, LANGUAGES, HOW_I_WORK, NAME, EMAIL_PARTS, LINKEDIN } from '../data/profile';
+import { STACK, ALSO_USED } from '../data/stack';
+import { EXPERIENCE } from '../data/experience';
+import { FEATURED, MORE } from '../data/projects';
+import { memojiSrc, INITIALS } from '../lib/assets';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = ui[lang];
+---
+<Chat lang={lang} />
+
+<main>
+  <!-- ============ SOBRE MÍ ============ -->
+  <section class="s white" id="about">
+    <div class="wrap">
+      <div class="eyebrow">{t.aboutEyebrow}</div>
+      <h2 class="t">{t.aboutTitle}</h2>
+      <div class="about">
+        <div class:list={['photo', { 'has-img': memojiSrc }]}>
+          {memojiSrc ? <img src={memojiSrc} alt={NAME} loading="lazy" /> : <span aria-hidden="true">{INITIALS}</span>}
+        </div>
+        <div>
+          <p class="big" set:html={tr(ABOUT.big, lang)} />
+          {ABOUT.paras[lang].map((p) => <p class="m">{p}</p>)}
+          <div class="facts">
+            {ABOUT.facts.map((f) => <div class="fact"><b>{f.n}</b><span>{tr(f.l, lang)}</span></div>)}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STACK ============ -->
+  <section class="s gray" id="stack">
+    <div class="wrap">
+      <div class="eyebrow">{t.stackEyebrow}</div>
+      <h2 class="t">{t.stackTitle}</h2>
+      <div class="toolbox">
+        {STACK.map((g) => (
+          <div class="row">
+            <div class="lbl">{tr(g.label, lang)}</div>
+            <div class="tech">{g.items.map((k) => <TechIcon k={k} />)}</div>
+          </div>
+        ))}
+      </div>
+      <div class="also">
+        <div class="lbl">{tr(ALSO_USED.label, lang)}</div>
+        <div class="tech">{ALSO_USED.items.map((k) => <TechIcon k={k} />)}</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ EXPERIENCIA ============ -->
+  <section class="s" id="experience">
+    <div class="wrap">
+      <div class="eyebrow">{t.xpEyebrow}</div>
+      <h2 class="t">{t.xpTitle}</h2>
+      <div class="xp">
+        <div class="xp-list" role="tablist" aria-label={t.xpTitle}>
+          {EXPERIENCE.map((x, i) => (
+            <button class="xp-item" role="tab" id={`tab-${x.id}`} aria-controls={`xp-${x.id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>
+              <i aria-hidden="true"></i>
+              <span><b>{x.company}</b><small>{tr(x.roleShort, lang)} · {x.short}</small></span>
+            </button>
+          ))}
+        </div>
+        <div>
+          {EXPERIENCE.map((x, i) => (
+            <div class="xp-card" role="tabpanel" id={`xp-${x.id}`} aria-labelledby={`tab-${x.id}`} hidden={i !== 0}>
+              <div class="d">{tr(x.when, lang)} · <span>{tr(x.where, lang)}</span></div>
+              <h3>{tr(x.role, lang)}</h3>
+              <p class="lead">{x.company}. {tr(x.lead, lang)}</p>
+              <ul>{x.points[lang].map((p) => <li><span set:html={p} /></li>)}</ul>
+              <div class="tags">{x.tags.map((tag) => <span class="tag">{tag}</span>)}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PROYECTOS ============ -->
+  <section class="s gray" id="projects">
+    <div class="wrap">
+      <div class="eyebrow">{t.projEyebrow}</div>
+      <h2 class="t">{t.projTitle}</h2>
+      <div class="work">
+        {FEATURED.map((p, i) => (
+          <div class:list={['wrow', { rev: i % 2 === 1 }]} id={`p-${p.slug}`}>
+            <div class="wtext">
+              <div class="meta">0{i + 1} / {p.year} · {tr(p.cat, lang)}</div>
+              <h3>{p.title}</h3>
+              <div class="sub">{tr(p.tagline, lang)}</div>
+              <p>{tr(p.summary, lang)}</p>
+              {p.badge && <span class="award">{tr(p.badge, lang)}</span>}
+              <div class="tags">{p.tags.map((tag) => <span class="tag">{tag}</span>)}</div>
+              <div class="btns">
+                <a class="pill yellow" href={projectPath(p.slug, lang)}>{t.tryDemo}</a>
+                {p.live && <a class="pill" href={p.live} target="_blank" rel="noopener">{new URL(p.live).hostname} ↗</a>}
+                {p.private ? <span class="ghost">{t.privateCode}</span> : p.repo && <a class="pill" href={p.repo} target="_blank" rel="noopener">GitHub ↗</a>}
+              </div>
+            </div>
+            <FeaturedPreview slug={p.slug} lang={lang} href={projectPath(p.slug, lang)} />
+          </div>
+        ))}
+      </div>
+
+      <div class="more-h"><div><h3>{t.moreTitle}</h3><p>{t.moreSub}</p></div></div>
+      <div class="minis">
+        {MORE.map((p) => (
+          <article class="mini">
+            <div class="top"><span class="emo" aria-hidden="true">{p.emoji}</span><span class:list={['dk', p.kind]}>{kindLabel(p.kind, t)}</span></div>
+            <h4>{p.title}</h4>
+            <p>{tr(p.summary, lang)}</p>
+            <div class="tags">{p.tags.map((tag) => <span class="tag">{tag}</span>)}</div>
+            <div class="acts">
+              <a href={projectPath(p.slug, lang)}>{t.tryDemoShort}</a>
+              {p.repo && <a href={p.repo} target="_blank" rel="noopener">GitHub ↗</a>}
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ RESTO ============ -->
+  <section class="s white" id="education">
+    <div class="wrap">
+      <div class="eyebrow">{t.restEyebrow}</div>
+      <h2 class="t">{t.restTitle}</h2>
+      <div class="rest">
+        <div class="rc"><div class="lbl">{t.education}</div>
+          {EDUCATION.map((e) => <div class="it"><b>{tr(e.title, lang)}</b><span>{tr(e.sub, lang)}</span></div>)}
+        </div>
+        <div class="rc"><div class="lbl">{t.languages}</div>
+          {LANGUAGES.map((l) => <div class="it lvl"><b>{tr(l.name, lang)}</b><em>{tr(l.level, lang)}</em></div>)}
+        </div>
+        <div class="rc"><div class="lbl">{t.howIWork}</div>
+          {HOW_I_WORK.map((h) => <div class="it"><b>{tr(h.title, lang)}</b><span>{tr(h.sub, lang)}</span></div>)}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CONTACTO ============ -->
+  <section class="s grid-bg contact-s" id="contact">
+    <div class="wrap">
+      <div class="eyebrow" style="margin:0 auto">{t.contactEyebrow}</div>
+      <h2>{t.contactTitle}</h2>
+      {EMAIL_PARTS && <a class="mail js-email" href="#contact">{lang === 'es' ? 'escríbeme un email' : 'send me an email'}</a>}
+      <div class="btns">
+        {LINKEDIN && <a class="pill yellow" href={LINKEDIN} target="_blank" rel="noopener">LinkedIn ↗</a>}
+        <a class="pill" href={GITHUB} target="_blank" rel="noopener">GitHub ↗</a>
+        <button class="pill" data-ask={t.contactAskQ}>{t.contactAskAi}</button>
+      </div>
+    </div>
+  </section>
+</main>
