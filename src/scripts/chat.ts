@@ -86,7 +86,9 @@ const deflectCard = (q: string) => {
 let deflections = 0;
 /** Mensaje fijo y profesional para lo que no se responde (fuera del CV, personal, ajeno, o la IA no está disponible). */
 function deflectReply(q: string, topic: string | null, tag?: string): Reply {
-  const useTopic = topic && !D.genericTopics.includes(topic.toLowerCase());
+  // Los intentos de manipular al asistente (instrucciones, prompt…) reciben el mensaje genérico, sin tema.
+  const meta = /instrucc|prompt|sistema|system|instruction|reglas|rules|jailbreak/i;
+  const useTopic = topic && !D.genericTopics.includes(topic.toLowerCase()) && !meta.test(topic);
   const pool = useTopic ? D.deflect.withTopic : D.deflect.generic;
   const text = pool[deflections++ % pool.length].replace('{topic}', topic ?? '');
   return { md: text, card: deflectCard(q), tag };
