@@ -19,6 +19,8 @@ const pageTitle = title ?? t.metaTitle;
 const desc = description ?? t.metaDesc;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const alt = new URL(altPath, Astro.site);
+/** Imagen al compartir el enlace (LinkedIn, WhatsApp…). Se genera fuera del repo, 1200×630. */
+const ogImage = new URL(lang === 'es' ? '/img/og.png' : '/img/og-en.png', Astro.site);
 ---
 <!doctype html>
 <html lang={lang}>
@@ -34,6 +36,11 @@ const alt = new URL(altPath, Astro.site);
     <meta property="og:description" content={desc} />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={pageTitle} />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#f6f3ec" />
     <link rel="icon" href="/favicon.png" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
