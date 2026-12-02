@@ -1,4 +1,4 @@
-# Chat del portfolio · Cloudflare Worker + Gemma 4 (API de Gemini)
+# Chat del portfolio · Cloudflare Worker + API de Gemini
 
 Responde las preguntas libres del chat de la web. Los botones y las preguntas conocidas se responden en local, sin pasar por aquí.
 
@@ -18,8 +18,8 @@ Responde las preguntas libres del chat de la web. Los botones y las preguntas co
 
 ## Configuración (`wrangler.toml`)
 
-- `GEMINI_MODEL`: modelo. Ahora `gemma-4-26b-a4b-it` (rápido); la alternativa es `gemma-4-31b-it`. Se cambia aquí y se hace `npx wrangler deploy`.
-- `FALLBACK_MODEL`: respaldo (`gemini-3.5-flash-lite`). Se usa si Gemma está saturado (503), sin cuota (429), falla o tarda más de 10 s. Tiene su propia cuota gratuita.
+- `GEMINI_MODEL`: modelo principal, ahora `gemini-3.5-flash-lite`. Se cambia aquí y se hace `npx wrangler deploy`.
+- `FALLBACK_MODEL`: respaldo (`gemma-4-26b-a4b-it`), por si el principal está saturado (503), sin cuota (429), falla o tarda más de 12 s. Tiene su propia cuota gratuita. Gemma 4 iba primero, pero en las pruebas dio «high demand» en 11 de 13 peticiones.
 - `ALLOWED_ORIGINS`: webs que pueden usar el chat. Añade el dominio propio cuando lo tengas.
 - `[[ratelimits]]`: 8 preguntas por minuto por IP.
 

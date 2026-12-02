@@ -3,10 +3,11 @@ main = "src/index.ts"
 compatibility_date = "2026-11-01"
 
 [vars]
-# Modelo (capa gratuita de la API de Gemini). Gemma 4: "gemma-4-26b-a4b-it" (MoE, más rápido) o "gemma-4-31b-it" (más lento, algo mejor).
-GEMINI_MODEL = "gemma-4-26b-a4b-it"
-# Respaldo si Gemma está saturado o sin cuota (tiene su propia cuota gratuita).
-FALLBACK_MODEL = "gemini-3.5-flash-lite"
+# Modelo principal (capa gratuita de la API de Gemini). En las pruebas de diciembre de 2026, Gemma 4
+# (gemma-4-26b-a4b-it) dio 503 «high demand» en 11 de 13 peticiones, así que va de respaldo.
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+# Respaldo si el principal está saturado, sin cuota o tarda (cada modelo tiene su propia cuota gratuita).
+FALLBACK_MODEL = "gemma-4-26b-a4b-it"
 # Orígenes que pueden llamar al chat (separados por comas). Añade aquí tu dominio propio.
 ALLOWED_ORIGINS = "https://mas117-ua.github.io,http://localhost:4321,http://127.0.0.1:4321"
 
